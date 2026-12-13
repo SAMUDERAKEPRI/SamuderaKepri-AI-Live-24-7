@@ -1,0 +1,48 @@
+{
+  "generatedAt": "2026-12-13T00:00:00Z",
+  "station": "SamuderaKepri TV",
+  "publisher": "PT Media Samudera Kepri",
+  "voice": "id-ID-GadisNeural",
+  "items": [
+    {
+      "id": 9001,
+      "title": "Arus Logistik Pelabuhan Batu Ampar Batam Tunjukkan Kinerja Positif di Jalur Selat Malaka",
+      "category": "Ekonomi Maritim",
+      "script": "Pemirsa SamuderaKepri TV, aktivitas bongkar muat di Pelabuhan Batu Ampar Batam terus mencatatkan peningkatan positif sepanjang kuartal ini. Modernisasi crane dermaga dan integrasi layanan kepelabuhanan mempercepat waktu sandar kapal kontainer yang melintasi Selat Malaka. Pemerintah daerah bersama operator pelabuhan berkomitmen menjaga daya saing Batam sebagai simpul logistik utama di Kepulauan Riau. Demikian laporan redaksi SamuderaKepri.",
+      "imageUrl": "/src/assets/images/studio_backdrop_kepri_1797150333030.jpg",
+      "audioUrl": "",
+      "link": "https://www.samuderakepri.co.id",
+      "publishedAt": "2026-12-13T00:10:00Z"
+    },
+    {
+      "id": 9002,
+      "title": "Penguatan Infrastruktur Konektivitas Antarpulau Kepri Masuk Prioritas Pembangunan Tahun Anggaran Baru",
+      "category": "Kepulauan Riau",
+      "script": "Pemirsa SamuderaKepri TV, penguatan infrastruktur konektivitas laut dan udara antarpulau di Provinsi Kepulauan Riau kembali menjadi prioritas utama pemerintah. Penambahan jadwal kapal perintis serta peningkatan dermaga rakyat di Bintan, Karimun, Lingga, Natuna, dan Anambas diharapkan memperlancar distribusi bahan pokok dan mobilitas warga pesisir. Informasi selengkapnya dapat Anda ikuti melalui portal samuderakepri.co.id.",
+      "imageUrl": "/src/assets/images/newsroom_desk_kepri_1797150333320.jpg",
+      "audioUrl": "",
+      "link": "https://www.samuderakepri.co.id",
+      "publishedAt": "2026-12-13T00:05:00Z"
+    },
+    {
+      "id": 9003,
+      "title": "Sektor Pariwisata Bahari Bintan dan Batam Perkuat Layanan Wisatawan Mancanegara",
+      "category": "Pariwisata",
+      "script": "Pemirsa SamuderaKepri TV, pelaku industri pariwisata bahari di Pulau Bintan dan Kota Batam terus memperkuat kualitas layanan menyambut kunjungan wisatawan mancanegara. Berbagai agenda budaya Melayu, wisata selam, serta kemudahan akses feri internasional menjadi motor penggerak ekonomi kreatif masyarakat pesisir Kepulauan Riau.",
+      "imageUrl": "/src/assets/images/studio_backdrop_kepri_1797150333030.jpg",
+      "audioUrl": "",
+      "link": "https://www.samuderakepri.co.id",
+      "publishedAt": "2026-12-12T23:45:00Z"
+    },
+    {
+      "id": 9004,
+      "title": "BMKG Maritim Kepri Imbau Nelayan Waspadai Perubahan Kecepatan Angin di Perairan Natuna",
+      "category": "Cuaca & Maritim",
+      "script": "Pemirsa SamuderaKepri TV, Stasiun Meteorologi Maritim mengingatkan nelayan dan operator kapal angkutan laut untuk memantau pembaruan prakiraan cuaca sebelum berlayar di perairan Natuna dan Anambas. Kelengkapan alat keselamatan serta pemantauan tinggi gelombang menjadi langkah penting guna menjaga keselamatan pelayaran di wilayah perbatasan.",
+      "imageUrl": "/src/assets/images/newsroom_desk_kepri_1797150333320.jpg",
+      "audioUrl": "",
+      "link": "https://www.samuderakepri.co.id",
+      "publishedAt": "2026-12-12T23:15:00Z"
+    }
+  ]
+}

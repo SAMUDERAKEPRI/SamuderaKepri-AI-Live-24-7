@@ -1,0 +1,97 @@
+{
+  "entities": {
+    "BroadcastSettings": {
+      "title": "BroadcastSettings",
+      "description": "Configuration for SamuderaKepri AI Live 24/7 studio player and optional HLS override.",
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["ai_studio", "hls"],
+          "description": "Active broadcast mode: default free AI Studio presenter or external HLS m3u8 stream."
+        },
+        "hlsUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^(|https://.+|http://.+)$",
+          "description": "Optional external .m3u8 stream URL when mode is set to hls."
+        },
+        "tickerText": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Additional breaking news announcement text appended to the bottom running ticker."
+        },
+        "presenterVoice": {
+          "type": "string",
+          "enum": ["id-ID-GadisNeural", "id-ID-ArdiNeural"],
+          "description": "Selected Indonesian AI neural voice identity for the studio presenter."
+        },
+        "presenterName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "description": "Display name of the active studio presenter."
+        },
+        "studioTagline": {
+          "type": "string",
+          "maxLength": 140,
+          "description": "Broadcast station subtitle displayed in the studio header or ticker."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who last modified the broadcast settings."
+        }
+      },
+      "required": ["mode", "hlsUrl", "tickerText", "presenterVoice", "presenterName", "studioTagline", "updatedAt", "updatedBy"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized broadcast administrator record for role-based access control.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the administrator."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "Verified administrator email address."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Assigned role."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/BroadcastSettings" },
+      "description": "Publicly readable broadcast configuration document (settings/ailive) managed by administrators."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Private administrator roster isolated from public read access."
+    }
+  }
+}

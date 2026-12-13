@@ -1,0 +1,8 @@
+{
+  "name": "SamuderaKepri AI Live 24/7",
+  "description": "Siaran televisi berita otomatis 24/7 SamuderaKepri TV (PT Media Samudera Kepri) dengan presenter AI, pemutar HLS opsional, dan panel kontrol admin.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

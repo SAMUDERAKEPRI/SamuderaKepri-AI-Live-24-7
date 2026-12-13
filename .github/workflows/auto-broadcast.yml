@@ -1,0 +1,64 @@
+name: SamuderaKepri AI Live Auto-Broadcast
+
+on:
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: scripts/requirements.txt
+
+      - name: Install Python dependencies
+        run: pip install -r scripts/requirements.txt
+
+      - name: Generate AI broadcast playlist and edge-tts audio
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PRESENTER_VOICE: ${{ vars.PRESENTER_VOICE || 'id-ID-GadisNeural' }}
+        run: python scripts/generate_broadcast.py
+
+      - name: Commit updated broadcast assets
+        run: |
+          git config user.name "SamuderaKepri AI Bot"
+          git config user.email "bot@samuderakepri.co.id"
+          git add public/broadcast/
+          if ! git diff --staged --quiet; then
+            git commit -m "chore(broadcast): auto-update AI news playlist & audio"
+            git push
+          else
+            echo "No broadcast changes to commit."
+          fi
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install frontend dependencies and build
+        run: |
+          npm ci
+          npm run build
+
+      - name: Deploy to Firebase Hosting (Spark)
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_COM_SAMUDERAKEPRI }}
+          channelId: live
+          projectId: com-samuderakepri
