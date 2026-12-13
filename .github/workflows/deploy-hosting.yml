@@ -31,10 +31,11 @@ jobs:
       - name: Build app
         run: npm run build
 
-      - name: Deploy to Firebase Hosting
-        uses: FirebaseExtended/action-hosting-deploy@v0
-        with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_COM_SAMUDERAKEPRI }}
-          channelId: live
-          projectId: com-samuderakepri
+      - name: Deploy to samuderakepri-ailive
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_COM_SAMUDERAKEPRI }}
+        run: |
+          echo "$FIREBASE_SA" > /tmp/firebase-sa.json
+          export GOOGLE_APPLICATION_CREDENTIALS=/tmp/firebase-sa.json
+          npx --yes firebase-tools deploy --only hosting:samuderakepri-ailive --project com-samuderakepri --non-interactive
+          rm -f /tmp/firebase-sa.json
