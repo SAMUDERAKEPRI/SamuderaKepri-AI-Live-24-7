@@ -538,7 +538,7 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
   const presenterFrameScale = isActivelyTalking ? 1 + speechEnergy * 0.022 : 1;
 
   return (
-    <main className="relative w-screen h-screen overflow-hidden bg-[#0B0F17] text-slate-50 select-none">
+    <main className="relative w-full h-full overflow-hidden bg-[#0B0F17] text-slate-50 select-none">
       {/* Hidden HTML5 audio element connected to Web Audio AnalyserNode */}
       <audio ref={audioRef} crossOrigin="anonymous" preload="auto" className="hidden" />
 
@@ -563,12 +563,12 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
       )}
 
       {/* Top Overlay Bar: Compliance Badge (Top-Left) + Compact Live & WIB Clock (Top-Right) */}
-      <div className="absolute top-0 inset-x-0 z-20 flex items-start justify-between gap-3 px-4 pt-4 sm:px-6 sm:pt-5 pointer-events-none">
+      <div className="absolute top-0 inset-x-0 z-20 flex items-start justify-between gap-2 px-2.5 pt-2 sm:px-6 sm:pt-5 pointer-events-none">
         {/* Mandatory Permanent Dewan Pers Compliance Badge */}
-        <div className="pointer-events-auto flex flex-col gap-1">
-          <div className="inline-flex items-center gap-2 bg-[#0B0F17]/88 backdrop-blur-md border border-amber-500/45 px-2.5 py-1 rounded-sm">
+        <div className="pointer-events-auto flex flex-col gap-0.5 sm:gap-1 min-w-0">
+          <div className="inline-flex items-center gap-1.5 sm:gap-2 bg-[#0B0F17]/88 backdrop-blur-md border border-amber-500/45 px-1.5 py-0.5 sm:px-2.5 sm:py-1 rounded-sm">
             <span className="w-1.5 h-1.5 bg-[#F59E0B] shrink-0" aria-hidden="true" />
-            <span className="font-mono text-[10px] sm:text-xs font-semibold tracking-wider text-amber-400 whitespace-nowrap">
+            <span className="font-mono text-[9px] sm:text-xs font-semibold tracking-wider text-amber-400 whitespace-nowrap">
               PRESENTER AI · SIARAN OTOMATIS
             </span>
           </div>
@@ -578,18 +578,18 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
         </div>
 
         {/* Compact Live & WIB Clock (offset from corner to avoid WordPress theme watermark) */}
-        <div className="pointer-events-auto mt-4 mr-3 sm:mt-3 sm:mr-8 flex items-center gap-2.5 bg-[#0B0F17]/85 backdrop-blur-md border border-white/15 px-3 py-1.5 rounded-sm">
+        <div className="pointer-events-auto mt-0.5 mr-1 sm:mt-3 sm:mr-8 flex items-center gap-1.5 sm:gap-2.5 bg-[#0B0F17]/85 backdrop-blur-md border border-white/15 px-2 py-0.5 sm:px-3 sm:py-1.5 rounded-sm shrink-0">
           <span
-            className="w-2 h-2 rounded-full bg-red-500 animate-pulse shrink-0"
+            className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-red-500 animate-pulse shrink-0"
             aria-hidden="true"
           />
-          <span className="font-mono text-[11px] sm:text-xs font-semibold tracking-wider text-white whitespace-nowrap">
-            {isHlsActive ? 'LIVE · HLS STREAM' : 'LIVE · AI STUDIO'}
+          <span className="font-mono text-[9px] sm:text-xs font-semibold tracking-wider text-white whitespace-nowrap">
+            {isHlsActive ? 'LIVE · HLS' : 'LIVE · AI STUDIO'}
           </span>
-          <span className="text-white/25" aria-hidden="true">
+          <span className="text-white/25 text-[9px] sm:text-xs" aria-hidden="true">
             |
           </span>
-          <span className="font-mono text-[11px] sm:text-xs text-amber-400 tabular-nums whitespace-nowrap">
+          <span className="font-mono text-[9px] sm:text-xs text-amber-400 tabular-nums whitespace-nowrap">
             {nowWib} WIB
           </span>
         </div>
@@ -602,13 +602,13 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
           aria-live="polite"
           className="absolute inset-0 z-30 flex items-center justify-center pointer-events-none px-4"
         >
-          <div className="bg-[#0B0F17]/92 backdrop-blur-md border border-amber-500/60 px-6 py-4 rounded-sm shadow-2xl flex items-center gap-3.5">
-            <Radio className="w-5 h-5 text-[#F59E0B] animate-pulse shrink-0" />
+          <div className="bg-[#0B0F17]/92 backdrop-blur-md border border-amber-500/60 px-4 py-2.5 sm:px-6 sm:py-4 rounded-sm shadow-2xl flex items-center gap-2.5 sm:gap-3.5">
+            <Radio className="w-4 h-4 sm:w-5 sm:h-5 text-[#F59E0B] animate-pulse shrink-0" />
             <div className="space-y-0.5">
-              <p className="font-mono text-[11px] font-semibold tracking-widest text-amber-400 uppercase">
+              <p className="font-mono text-[9px] sm:text-[11px] font-semibold tracking-widest text-amber-400 uppercase">
                 BERITA SELANJUTNYA
               </p>
-              <p className="font-display text-lg sm:text-xl font-bold text-white uppercase tracking-wide">
+              <p className="font-display text-sm sm:text-xl font-bold text-white uppercase tracking-wide">
                 {bumperCategory || 'SAMUDERAKEPRI TV'}
               </p>
             </div>
@@ -616,14 +616,14 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
         </div>
       )}
 
-      {/* Audio-Reactive Presenter Studio PiP Overlay */}
+      {/* Audio-Reactive Presenter Studio PiP Overlay (compact w-16 on mobile, larger on desktop) */}
       {!isHlsActive && (
         <aside
           aria-label="Presenter Studio AI"
           style={{
             transform: `scale(${presenterFrameScale.toFixed(4)})`,
           }}
-          className={`hidden sm:flex absolute right-4 sm:right-6 bottom-40 md:bottom-44 z-20 flex-col w-36 md:w-44 bg-[#0B0F17]/92 backdrop-blur-md rounded-sm overflow-hidden transition-[transform,border-color,box-shadow] duration-100 ${
+          className={`flex absolute right-2.5 bottom-[74px] sm:right-6 sm:bottom-40 md:bottom-44 z-20 flex-col w-16 sm:w-36 md:w-44 bg-[#0B0F17]/92 backdrop-blur-md rounded-sm overflow-hidden transition-[transform,border-color,box-shadow] duration-100 ${
             isActivelyTalking
               ? 'border border-[#F59E0B] shadow-[0_0_24px_rgba(245,158,11,0.3)]'
               : 'border border-amber-500/35 shadow-2xl'
@@ -639,12 +639,12 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
             <div className="absolute inset-0 bg-gradient-to-t from-[#0B0F17] via-transparent to-transparent" />
 
             {/* Real-Time Audio-Reactive Equalizer & Active Presenter Status */}
-            <div className="absolute bottom-2 left-2.5 right-2.5 flex items-end justify-between gap-2">
+            <div className="absolute bottom-1 left-1.5 right-1.5 sm:bottom-2 sm:left-2.5 sm:right-2.5 flex items-end justify-between gap-1 sm:gap-2">
               <div className="min-w-0">
-                <p className="font-display text-xs font-bold text-white truncate">
+                <p className="font-display text-[9px] sm:text-xs font-bold text-white truncate">
                   {activePresenter.displayName}
                 </p>
-                <p className="text-[10px] text-amber-400 font-medium truncate">
+                <p className="hidden min-[480px]:block text-[9px] sm:text-[10px] text-amber-400 font-medium truncate">
                   {isTransitioning
                     ? 'Transisi Segmen'
                     : isMuted
@@ -657,7 +657,7 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
                 </p>
               </div>
               <div
-                className="flex items-end gap-0.5 h-5 shrink-0 pb-0.5"
+                className="flex items-end gap-0.5 h-3 sm:h-5 shrink-0 pb-0.5"
                 aria-hidden="true"
               >
                 {eqLevels.map((lvl, idx) => (
@@ -666,7 +666,7 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
                     style={{
                       transform: `scaleY(${isSpeaking && !isMuted && !isTransitioning ? lvl.toFixed(3) : 0.16})`,
                     }}
-                    className={`w-1 h-full bg-[#F59E0B] rounded-t-xs origin-bottom transition-transform duration-75 ${
+                    className={`w-0.5 sm:w-1 h-full bg-[#F59E0B] rounded-t-xs origin-bottom transition-transform duration-75 ${
                       isSpeaking && !isMuted && !isTransitioning ? 'opacity-100' : 'opacity-35'
                     }`}
                   />
@@ -677,28 +677,28 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
         </aside>
       )}
 
-      {/* Compact Lower-Third (max ~20% viewport height, gradient scrim, no narration paragraph) */}
+      {/* Compact Lower-Third (responsive mobile & narrow iframe) */}
       <section
         aria-label="Informasi Berita Terkini"
-        className="absolute bottom-9 inset-x-0 z-20 bg-gradient-to-t from-black/95 via-black/75 to-transparent pt-6 pb-2.5 px-4 sm:px-6"
+        className="absolute bottom-6 sm:bottom-9 inset-x-0 z-20 bg-gradient-to-t from-black/95 via-black/75 to-transparent pt-4 pb-1.5 px-2.5 sm:pt-6 sm:pb-2.5 sm:px-6"
       >
-        <div className="space-y-1.5 max-w-full">
+        <div className="space-y-1 sm:space-y-1.5 max-w-full">
           {/* Baris 1: Kategori, Indikator, Tanggal + Kontrol Mini sejajar kanan */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2 text-xs min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[10px] sm:text-xs min-w-0">
               {!isHlsActive && activeItem ? (
                 <>
-                  <span className="bg-[#F59E0B] text-[#0B0F17] font-bold px-2 py-0.5 uppercase tracking-wider text-[11px] whitespace-nowrap">
+                  <span className="bg-[#F59E0B] text-[#0B0F17] font-bold px-1.5 py-0.5 sm:px-2 uppercase tracking-wider text-[9px] sm:text-[11px] whitespace-nowrap">
                     {activeItem.category}
                   </span>
                   <span className="font-mono text-slate-200 tabular-nums whitespace-nowrap">
-                    Berita {String(currentIndex + 1).padStart(2, '0')}/
+                    {String(currentIndex + 1).padStart(2, '0')}/
                     {String(playlist.length).padStart(2, '0')}
                   </span>
-                  <span className="text-slate-500" aria-hidden="true">
+                  <span className="hidden min-[480px]:inline text-slate-500" aria-hidden="true">
                     ·
                   </span>
-                  <span className="text-slate-300 whitespace-nowrap">
+                  <span className="hidden min-[480px]:inline text-slate-300 whitespace-nowrap">
                     {formatShortDate(activeItem.publishedAt)}
                   </span>
                   <span className="hidden md:inline text-slate-500" aria-hidden="true">
@@ -710,7 +710,7 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
                 </>
               ) : (
                 <>
-                  <span className="bg-[#F59E0B] text-[#0B0F17] font-bold px-2 py-0.5 uppercase tracking-wider text-[11px] whitespace-nowrap">
+                  <span className="bg-[#F59E0B] text-[#0B0F17] font-bold px-1.5 py-0.5 sm:px-2 uppercase tracking-wider text-[9px] sm:text-[11px] whitespace-nowrap">
                     {isHlsActive ? 'Siaran Langsung' : 'Studio Berita'}
                   </span>
                   <span className="text-slate-300 truncate">{settings.studioTagline}</span>
@@ -719,12 +719,12 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
             </div>
 
             {/* Kontrol Mini Sejajar Kanan */}
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={handleToggleMute}
                 aria-label={isMuted ? 'Aktifkan Suara' : 'Bisukan Suara'}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-sm transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 py-1 sm:px-2.5 text-[10px] sm:text-[11px] font-semibold rounded-sm transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   isMuted
                     ? 'bg-[#F59E0B] text-[#0B0F17] hover:bg-amber-400 animate-pulse'
                     : 'bg-white/15 text-white border border-white/15 hover:bg-white/25'
@@ -732,13 +732,15 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
               >
                 {isMuted ? (
                   <>
-                    <VolumeX className="w-3.5 h-3.5 shrink-0" />
-                    <span>Aktifkan Suara</span>
+                    <VolumeX className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                    <span className="min-[480px]:hidden">Suara</span>
+                    <span className="hidden min-[480px]:inline">Aktifkan Suara</span>
                   </>
                 ) : (
                   <>
-                    <Volume2 className="w-3.5 h-3.5 shrink-0 text-[#F59E0B]" />
-                    <span>Suara Aktif</span>
+                    <Volume2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 text-[#F59E0B]" />
+                    <span className="min-[480px]:hidden">Aktif</span>
+                    <span className="hidden min-[480px]:inline">Suara Aktif</span>
                   </>
                 )}
               </button>
@@ -749,7 +751,7 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
                     type="button"
                     onClick={goPrev}
                     aria-label="Berita Sebelumnya"
-                    className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-sm bg-white/10 text-slate-100 border border-white/10 hover:bg-white/20 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1 px-2 py-1 text-[10px] sm:text-[11px] font-medium rounded-sm bg-white/10 text-slate-100 border border-white/10 hover:bg-white/20 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <SkipBack className="w-3 h-3 shrink-0" />
                     <span className="hidden sm:inline">Prev</span>
@@ -758,7 +760,7 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
                     type="button"
                     onClick={goNext}
                     aria-label="Berita Berikutnya"
-                    className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-sm bg-white/10 text-slate-100 border border-white/10 hover:bg-white/20 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1 px-2 py-1 text-[10px] sm:text-[11px] font-medium rounded-sm bg-white/10 text-slate-100 border border-white/10 hover:bg-white/20 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <span className="hidden sm:inline">Next</span>
                     <SkipForward className="w-3 h-3 shrink-0" />
@@ -772,9 +774,9 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Baca artikel di samuderakepri.co.id"
-                  className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-sm bg-white/10 text-slate-200 border border-white/10 hover:text-white hover:bg-white/20 transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1 px-2 py-1 text-[10px] sm:text-[11px] font-medium rounded-sm bg-white/10 text-slate-200 border border-white/10 hover:text-white hover:bg-white/20 transition-colors whitespace-nowrap shrink-0"
                 >
-                  <span>Baca</span>
+                  <span className="hidden min-[400px]:inline">Baca</span>
                   <ExternalLink className="w-3 h-3 shrink-0" />
                 </a>
               )}
@@ -784,7 +786,7 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
                   type="button"
                   onClick={onNavigateAdmin}
                   aria-label="Buka Panel Admin"
-                  className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-sm bg-white/10 text-slate-200 border border-white/10 hover:text-white hover:bg-white/20 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1 px-2 py-1 text-[10px] sm:text-[11px] font-medium rounded-sm bg-white/10 text-slate-200 border border-white/10 hover:text-white hover:bg-white/20 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Settings className="w-3 h-3 shrink-0" />
                   <span className="hidden sm:inline">Admin</span>
@@ -794,7 +796,7 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
           </div>
 
           {/* Baris 2: Judul Berita (maksimal 2 baris) */}
-          <h1 className="font-display text-base sm:text-xl lg:text-2xl font-bold text-white leading-snug text-balance line-clamp-2 sm:pr-44 md:pr-52 max-w-5xl">
+          <h1 className="font-display text-xs font-semibold sm:text-xl lg:text-2xl sm:font-bold text-white leading-snug text-balance line-clamp-2 pr-20 sm:pr-44 md:pr-52 max-w-5xl">
             {!isHlsActive && activeItem
               ? activeItem.title
               : 'SamuderaKepri TV — Informasi Terpercaya dari Kepulauan Riau'}
@@ -812,18 +814,18 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
         )}
       </section>
 
-      {/* Pinned Running Text / Breaking News Ticker */}
+      {/* Pinned Running Text / Breaking News Ticker (24px on mobile, 36px on sm+) */}
       <footer
         aria-label="Berita Berjalan"
-        className="absolute bottom-0 inset-x-0 z-30 h-9 bg-[#0B0F17] border-t border-amber-500/40 flex items-center overflow-hidden"
+        className="absolute bottom-0 inset-x-0 z-30 h-6 sm:h-9 bg-[#0B0F17] border-t border-amber-500/40 flex items-center overflow-hidden"
       >
-        <div className="h-full px-3.5 bg-[#F59E0B] text-[#0B0F17] flex items-center shrink-0 font-display text-xs font-extrabold tracking-wide uppercase whitespace-nowrap">
+        <div className="h-full px-2 sm:px-3.5 bg-[#F59E0B] text-[#0B0F17] flex items-center shrink-0 font-display text-[9px] sm:text-xs font-extrabold tracking-wide uppercase whitespace-nowrap">
           {settings.tickerText.trim() ? 'BREAKING NEWS' : 'SAMUDERAKEPRI.CO.ID'}
         </div>
         <div className="flex-1 overflow-hidden relative h-full flex items-center">
-          <div className="animate-ticker text-xs sm:text-sm font-medium text-slate-100 whitespace-nowrap">
-            <span className="px-6">{tickerSegments}</span>
-            <span className="px-6" aria-hidden="true">
+          <div className="animate-ticker text-[10px] sm:text-sm font-medium text-slate-100 whitespace-nowrap">
+            <span className="px-4 sm:px-6">{tickerSegments}</span>
+            <span className="px-4 sm:px-6" aria-hidden="true">
               {tickerSegments}
             </span>
           </div>
