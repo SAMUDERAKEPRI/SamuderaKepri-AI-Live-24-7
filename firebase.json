@@ -1,8 +1,6 @@
 {
-  "firestore": {
-    "rules": "firestore.rules"
-  },
   "hosting": {
+    "site": "samuderakepri-ailive",
     "public": "dist",
     "ignore": [
       "firebase.json",
