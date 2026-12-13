@@ -55,7 +55,6 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isMuted, setIsMuted] = useState(true);
   const [isSpeaking, setIsSpeaking] = useState(false);
-  const [needsAudioUnlock, setNeedsAudioUnlock] = useState(true);
   const [segmentProgress, setSegmentProgress] = useState(0);
   const [nowWib, setNowWib] = useState(() => formatWibClock(new Date()));
   const [imgFallbackIdx, setImgFallbackIdx] = useState<number | null>(null);
@@ -325,7 +324,6 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
   ]);
 
   const handleToggleMute = () => {
-    setNeedsAudioUnlock(false);
     setIsMuted((prev) => !prev);
   };
 
@@ -384,62 +382,44 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
         </div>
       )}
 
-      {/* Top Overlay Bar: Compliance Badge (Top-Left) + Station & WIB Clock (Top-Right) */}
-      <div className="absolute top-0 inset-x-0 z-20 flex flex-wrap items-start justify-between gap-3 p-4 sm:p-6 pointer-events-none">
+      {/* Top Overlay Bar: Compliance Badge (Top-Left) + Compact Live & WIB Clock (Top-Right) */}
+      <div className="absolute top-0 inset-x-0 z-20 flex items-start justify-between gap-3 px-4 pt-4 sm:px-6 sm:pt-5 pointer-events-none">
         {/* Mandatory Permanent Dewan Pers Compliance Badge */}
         <div className="pointer-events-auto flex flex-col gap-1">
-          <div className="inline-flex items-center gap-2.5 bg-[#0B0F17]/90 backdrop-blur-md border border-amber-500/45 px-3 py-1.5 rounded-sm">
-            <span className="w-2 h-2 bg-[#F59E0B] shrink-0" aria-hidden="true" />
-            <span className="font-mono text-[11px] sm:text-xs font-semibold tracking-wider text-amber-400 whitespace-nowrap">
+          <div className="inline-flex items-center gap-2 bg-[#0B0F17]/88 backdrop-blur-md border border-amber-500/45 px-2.5 py-1 rounded-sm">
+            <span className="w-1.5 h-1.5 bg-[#F59E0B] shrink-0" aria-hidden="true" />
+            <span className="font-mono text-[10px] sm:text-xs font-semibold tracking-wider text-amber-400 whitespace-nowrap">
               PRESENTER AI · SIARAN OTOMATIS
             </span>
           </div>
-          <span className="text-[10px] font-medium text-slate-300/90 tracking-wide pl-0.5">
+          <span className="hidden sm:inline text-[10px] font-medium text-slate-300/90 tracking-wide pl-0.5">
             Peraturan Dewan Pers No. 1 Tahun 2025 · PT Media Samudera Kepri
           </span>
         </div>
 
-        {/* Station Identity & Live WIB Clock */}
-        <div className="pointer-events-auto flex items-center gap-3 bg-[#0B0F17]/88 backdrop-blur-md border border-white/15 px-3.5 py-2 rounded-sm">
-          <div className="flex items-center gap-2 border-r border-white/15 pr-3">
-            <span
-              className="w-2 h-2 rounded-full bg-red-500 animate-pulse shrink-0"
-              aria-hidden="true"
-            />
-            <span className="font-mono text-xs font-semibold tracking-wider text-white whitespace-nowrap">
-              {isHlsActive ? 'LIVE · HLS STREAM' : 'LIVE · AI STUDIO'}
-            </span>
-          </div>
-          <div className="flex flex-col items-end leading-tight">
-            <span className="font-display text-sm font-bold tracking-tight text-white whitespace-nowrap">
-              SamuderaKepri TV
-            </span>
-            <span className="font-mono text-[11px] text-amber-400 tabular-nums whitespace-nowrap">
-              {nowWib} WIB
-            </span>
-          </div>
+        {/* Compact Live & WIB Clock (offset from corner to avoid WordPress theme watermark) */}
+        <div className="pointer-events-auto mt-4 mr-3 sm:mt-3 sm:mr-8 flex items-center gap-2.5 bg-[#0B0F17]/85 backdrop-blur-md border border-white/15 px-3 py-1.5 rounded-sm">
+          <span
+            className="w-2 h-2 rounded-full bg-red-500 animate-pulse shrink-0"
+            aria-hidden="true"
+          />
+          <span className="font-mono text-[11px] sm:text-xs font-semibold tracking-wider text-white whitespace-nowrap">
+            {isHlsActive ? 'LIVE · HLS STREAM' : 'LIVE · AI STUDIO'}
+          </span>
+          <span className="text-white/25" aria-hidden="true">
+            |
+          </span>
+          <span className="font-mono text-[11px] sm:text-xs text-amber-400 tabular-nums whitespace-nowrap">
+            {nowWib} WIB
+          </span>
         </div>
       </div>
 
-      {/* Prominent Unmute Prompt on Initial Muted Entry */}
-      {needsAudioUnlock && isMuted && (
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30">
-          <button
-            type="button"
-            onClick={handleToggleMute}
-            className="flex items-center gap-3 px-6 py-3.5 rounded-md bg-[#F59E0B] text-[#0B0F17] font-display font-bold text-sm sm:text-base shadow-2xl hover:bg-amber-400 transition-transform active:scale-95 cursor-pointer whitespace-nowrap"
-          >
-            <Volume2 className="w-5 h-5 shrink-0" />
-            <span>Aktifkan Suara Siaran</span>
-          </button>
-        </div>
-      )}
-
-      {/* Presenter Studio PiP Overlay (AI Studio Mode only) */}
+      {/* Presenter Studio PiP Overlay positioned cleanly above the compact Lower-Third */}
       {!isHlsActive && (
         <aside
           aria-label="Presenter Studio AI"
-          className="hidden sm:flex absolute right-4 sm:right-6 bottom-36 md:bottom-40 z-20 flex-col w-44 md:w-52 bg-[#0B0F17]/92 backdrop-blur-md border border-amber-500/35 rounded-sm overflow-hidden shadow-2xl"
+          className="hidden sm:flex absolute right-4 sm:right-6 bottom-40 md:bottom-44 z-20 flex-col w-36 md:w-44 bg-[#0B0F17]/92 backdrop-blur-md border border-amber-500/40 rounded-sm overflow-hidden shadow-2xl"
         >
           <div className="relative aspect-square w-full overflow-hidden bg-slate-900">
             <img
@@ -457,11 +437,11 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
                   {settings.presenterName || presenter.name}
                 </p>
                 <p className="text-[10px] text-amber-400 font-medium truncate">
-                  {isSpeaking && !isMuted ? 'Sedang Membacakan' : 'Presenter Studio AI'}
+                  {isSpeaking && !isMuted ? 'Sedang Membacakan' : 'Presenter AI'}
                 </p>
               </div>
               <div
-                className="flex items-end gap-0.5 h-5 shrink-0 pb-0.5"
+                className="flex items-end gap-0.5 h-4 shrink-0 pb-0.5"
                 aria-hidden="true"
               >
                 <span
@@ -495,86 +475,61 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
         </aside>
       )}
 
-      {/* Broadcast Lower-Third & Minimal Controls */}
+      {/* Compact Lower-Third (max ~20% viewport height, gradient scrim, no narration paragraph) */}
       <section
         aria-label="Informasi Berita Terkini"
-        className="absolute bottom-9 inset-x-0 z-20 px-4 sm:px-6 pb-3"
+        className="absolute bottom-9 inset-x-0 z-20 bg-gradient-to-t from-black/95 via-black/75 to-transparent pt-6 pb-2.5 px-4 sm:px-6"
       >
-        <div className="relative bg-[#0B0F17]/92 backdrop-blur-md border border-white/12 rounded-sm overflow-hidden">
-          {/* Segment Progress Bar */}
-          {!isHlsActive && (
-            <div className="w-full h-1 bg-white/10">
-              <div
-                className="h-full bg-[#F59E0B] transition-[width] duration-200 ease-linear"
-                style={{ width: `${segmentProgress}%` }}
-              />
-            </div>
-          )}
-
-          <div className="p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-            {/* Headline & Script Caption */}
-            <div className="flex-1 min-w-0 space-y-1.5">
+        <div className="space-y-1.5 max-w-full">
+          {/* Baris 1: Kategori, Indikator, Tanggal + Kontrol Mini sejajar kanan */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 text-xs min-w-0">
               {!isHlsActive && activeItem ? (
                 <>
-                  <div className="flex flex-wrap items-center gap-2.5 text-xs">
-                    <span className="bg-[#F59E0B] text-[#0B0F17] font-bold px-2 py-0.5 uppercase tracking-wider">
-                      {activeItem.category}
-                    </span>
-                    <span className="font-mono text-slate-300 tabular-nums">
-                      Berita {String(currentIndex + 1).padStart(2, '0')} /{' '}
-                      {String(playlist.length).padStart(2, '0')}
-                    </span>
-                    <span className="text-slate-500" aria-hidden="true">
-                      ·
-                    </span>
-                    <span className="text-slate-300">
-                      {formatShortDate(activeItem.publishedAt)}
-                    </span>
-                  </div>
-
-                  <h1 className="font-display text-lg sm:text-xl lg:text-2xl font-bold text-white leading-snug text-balance line-clamp-2">
-                    {activeItem.title}
-                  </h1>
-
-                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed line-clamp-2 max-w-4xl">
-                    {activeItem.script}
-                  </p>
+                  <span className="bg-[#F59E0B] text-[#0B0F17] font-bold px-2 py-0.5 uppercase tracking-wider text-[11px] whitespace-nowrap">
+                    {activeItem.category}
+                  </span>
+                  <span className="font-mono text-slate-200 tabular-nums whitespace-nowrap">
+                    Berita {String(currentIndex + 1).padStart(2, '0')}/
+                    {String(playlist.length).padStart(2, '0')}
+                  </span>
+                  <span className="text-slate-500" aria-hidden="true">
+                    ·
+                  </span>
+                  <span className="text-slate-300 whitespace-nowrap">
+                    {formatShortDate(activeItem.publishedAt)}
+                  </span>
                 </>
               ) : (
                 <>
-                  <div className="flex items-center gap-2.5 text-xs">
-                    <span className="bg-[#F59E0B] text-[#0B0F17] font-bold px-2 py-0.5 uppercase tracking-wider">
-                      {isHlsActive ? 'Siaran Langsung' : 'Studio Berita'}
-                    </span>
-                    <span className="text-slate-300">{settings.studioTagline}</span>
-                  </div>
-                  <h1 className="font-display text-lg sm:text-xl lg:text-2xl font-bold text-white leading-snug">
-                    SamuderaKepri TV — Informasi Terpercaya dari Kepulauan Riau
-                  </h1>
+                  <span className="bg-[#F59E0B] text-[#0B0F17] font-bold px-2 py-0.5 uppercase tracking-wider text-[11px] whitespace-nowrap">
+                    {isHlsActive ? 'Siaran Langsung' : 'Studio Berita'}
+                  </span>
+                  <span className="text-slate-300 truncate">{settings.studioTagline}</span>
                 </>
               )}
             </div>
 
-            {/* Minimalist Broadcast Controls */}
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {/* Kontrol Mini Sejajar Kanan */}
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={handleToggleMute}
                 aria-label={isMuted ? 'Aktifkan Suara' : 'Bisukan Suara'}
-                className={`inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-sm transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-sm transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   isMuted
-                    ? 'bg-[#F59E0B] text-[#0B0F17] hover:bg-amber-400'
-                    : 'bg-white/10 text-white border border-white/15 hover:bg-white/20'
+                    ? 'bg-[#F59E0B] text-[#0B0F17] hover:bg-amber-400 animate-pulse'
+                    : 'bg-white/15 text-white border border-white/15 hover:bg-white/25'
                 }`}
               >
                 {isMuted ? (
                   <>
-                    <VolumeX className="w-4 h-4 shrink-0" />
+                    <VolumeX className="w-3.5 h-3.5 shrink-0" />
                     <span>Aktifkan Suara</span>
                   </>
                 ) : (
                   <>
-                    <Volume2 className="w-4 h-4 shrink-0 text-[#F59E0B]" />
+                    <Volume2 className="w-3.5 h-3.5 shrink-0 text-[#F59E0B]" />
                     <span>Suara Aktif</span>
                   </>
                 )}
@@ -586,19 +541,19 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
                     type="button"
                     onClick={goPrev}
                     aria-label="Berita Sebelumnya"
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-sm bg-white/10 text-slate-100 border border-white/10 hover:bg-white/20 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-sm bg-white/10 text-slate-100 border border-white/10 hover:bg-white/20 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
-                    <SkipBack className="w-3.5 h-3.5 shrink-0" />
+                    <SkipBack className="w-3 h-3 shrink-0" />
                     <span className="hidden sm:inline">Prev</span>
                   </button>
                   <button
                     type="button"
                     onClick={goNext}
                     aria-label="Berita Berikutnya"
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-sm bg-white/10 text-slate-100 border border-white/10 hover:bg-white/20 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-sm bg-white/10 text-slate-100 border border-white/10 hover:bg-white/20 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <span className="hidden sm:inline">Next</span>
-                    <SkipForward className="w-3.5 h-3.5 shrink-0" />
+                    <SkipForward className="w-3 h-3 shrink-0" />
                   </button>
                 </>
               )}
@@ -609,10 +564,10 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Baca artikel di samuderakepri.co.id"
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-sm bg-white/5 text-slate-300 border border-white/10 hover:text-white hover:bg-white/15 transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-sm bg-white/10 text-slate-200 border border-white/10 hover:text-white hover:bg-white/20 transition-colors whitespace-nowrap shrink-0"
                 >
                   <span>Baca</span>
-                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                  <ExternalLink className="w-3 h-3 shrink-0" />
                 </a>
               )}
 
@@ -621,15 +576,32 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
                   type="button"
                   onClick={onNavigateAdmin}
                   aria-label="Buka Panel Admin"
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-sm bg-white/5 text-slate-300 border border-white/10 hover:text-white hover:bg-white/15 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-sm bg-white/10 text-slate-200 border border-white/10 hover:text-white hover:bg-white/20 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  <Settings className="w-3.5 h-3.5 shrink-0" />
-                  <span>Admin</span>
+                  <Settings className="w-3 h-3 shrink-0" />
+                  <span className="hidden sm:inline">Admin</span>
                 </button>
               )}
             </div>
           </div>
+
+          {/* Baris 2: Judul Berita (maksimal 2 baris) */}
+          <h1 className="font-display text-base sm:text-xl lg:text-2xl font-bold text-white leading-snug text-balance line-clamp-2 sm:pr-44 md:pr-52 max-w-5xl">
+            {!isHlsActive && activeItem
+              ? activeItem.title
+              : 'SamuderaKepri TV — Informasi Terpercaya dari Kepulauan Riau'}
+          </h1>
         </div>
+
+        {/* Segment Progress Line */}
+        {!isHlsActive && (
+          <div className="absolute bottom-0 inset-x-0 h-0.5 bg-white/10">
+            <div
+              className="h-full bg-[#F59E0B] transition-[width] duration-200 ease-linear"
+              style={{ width: `${segmentProgress}%` }}
+            />
+          </div>
+        )}
       </section>
 
       {/* Pinned Running Text / Breaking News Ticker */}
