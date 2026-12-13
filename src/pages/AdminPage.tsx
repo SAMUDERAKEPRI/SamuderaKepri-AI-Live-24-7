@@ -496,6 +496,7 @@ export function AdminPage({ onNavigatePlayer }: AdminPageProps) {
                               <img
                                 src={profile.portraitUrl}
                                 alt={profile.name}
+                                decoding="async"
                                 className="w-11 h-11 rounded object-cover shrink-0 border border-white/10"
                               />
                               <div className="min-w-0">
@@ -524,11 +525,13 @@ export function AdminPage({ onNavigatePlayer }: AdminPageProps) {
                           <img
                             src={PRESENTER_PROFILES['id-ID-GadisNeural'].portraitUrl}
                             alt="Gadis"
+                            decoding="async"
                             className="w-9 h-9 rounded-full object-cover border border-[#0B0F17]"
                           />
                           <img
                             src={PRESENTER_PROFILES['id-ID-ArdiNeural'].portraitUrl}
                             alt="Ardi"
+                            decoding="async"
                             className="w-9 h-9 rounded-full object-cover border border-[#0B0F17]"
                           />
                         </div>

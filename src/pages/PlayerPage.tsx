@@ -552,6 +552,7 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
             src={resolvedImageUrl}
             alt={activeItem?.title || 'SamuderaKepri TV Studio'}
             referrerPolicy="no-referrer"
+            decoding="async"
             onError={() => setImgFallbackIdx(currentIndex)}
             className={`w-full h-full object-cover animate-ken-burns transition-opacity duration-500 ${
               isTransitioning ? 'opacity-45' : 'opacity-100'
@@ -634,6 +635,7 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
               src={activePresenter.portraitUrl}
               alt={`${activePresenter.displayName} — ${activePresenter.role}`}
               referrerPolicy="no-referrer"
+              decoding="async"
               className="w-full h-full object-cover"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#0B0F17] via-transparent to-transparent" />

@@ -68,14 +68,14 @@ export const PRESENTER_PROFILES: Record<SinglePresenterVoice, PresenterProfile> 
     name: 'Gadis',
     label: 'Gadis (Suara Wanita · id-ID-GadisNeural)',
     role: 'Presenter AI',
-    portraitUrl: '/src/assets/images/presenter_gadis_1797150332924.jpg',
+    portraitUrl: '/src/assets/images/presenter_gadis_1797150332924.webp',
   },
   'id-ID-ArdiNeural': {
     id: 'id-ID-ArdiNeural',
     name: 'Ardi',
     label: 'Ardi (Suara Pria · id-ID-ArdiNeural)',
     role: 'Presenter AI',
-    portraitUrl: '/src/assets/images/presenter_ardi_1797150334516.jpg',
+    portraitUrl: '/src/assets/images/presenter_ardi_1797150334516.webp',
   },
 };
 
@@ -111,6 +111,6 @@ export function resolveActivePresenter(
 }
 
 export const STUDIO_FALLBACK_BACKDROPS = [
-  '/src/assets/images/studio_backdrop_kepri_1797150333030.jpg',
-  '/src/assets/images/newsroom_desk_kepri_1797150333320.jpg',
+  '/src/assets/images/studio_backdrop_kepri_1797150333030.webp',
+  '/src/assets/images/newsroom_desk_kepri_1797150333320.webp',
 ] as const;
