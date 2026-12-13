@@ -1,6 +1,8 @@
 export type BroadcastMode = 'ai_studio' | 'hls';
 
-export type PresenterVoice = 'id-ID-GadisNeural' | 'id-ID-ArdiNeural';
+export type SinglePresenterVoice = 'id-ID-GadisNeural' | 'id-ID-ArdiNeural';
+
+export type PresenterVoice = SinglePresenterVoice | 'duo';
 
 export interface BroadcastSettings {
   mode: BroadcastMode;
@@ -18,6 +20,8 @@ export interface PlaylistItem {
   title: string;
   category: string;
   script: string;
+  voice?: SinglePresenterVoice | string;
+  presenterName?: string;
   imageUrl: string;
   audioUrl: string;
   link: string;
@@ -45,35 +49,66 @@ export const DEFAULT_BROADCAST_SETTINGS: BroadcastSettings = {
   mode: 'ai_studio',
   hlsUrl: '',
   tickerText: '',
-  presenterVoice: 'id-ID-GadisNeural',
-  presenterName: 'Gadis',
+  presenterVoice: 'duo',
+  presenterName: 'Gadis & Ardi',
   studioTagline: 'Siaran Berita Terkini Kepulauan Riau',
 };
 
 export interface PresenterProfile {
-  id: PresenterVoice;
+  id: SinglePresenterVoice;
   name: string;
   label: string;
   role: string;
   portraitUrl: string;
 }
 
-export const PRESENTER_PROFILES: Record<PresenterVoice, PresenterProfile> = {
+export const PRESENTER_PROFILES: Record<SinglePresenterVoice, PresenterProfile> = {
   'id-ID-GadisNeural': {
     id: 'id-ID-GadisNeural',
     name: 'Gadis',
     label: 'Gadis (Suara Wanita · id-ID-GadisNeural)',
-    role: 'Presenter AI Utama',
+    role: 'Presenter AI',
     portraitUrl: '/src/assets/images/presenter_gadis_1797150332924.jpg',
   },
   'id-ID-ArdiNeural': {
     id: 'id-ID-ArdiNeural',
     name: 'Ardi',
     label: 'Ardi (Suara Pria · id-ID-ArdiNeural)',
-    role: 'Presenter AI Utama',
+    role: 'Presenter AI',
     portraitUrl: '/src/assets/images/presenter_ardi_1797150334516.jpg',
   },
 };
+
+export function resolveActivePresenter(
+  item: PlaylistItem | null | undefined,
+  index: number,
+  settingsVoice: PresenterVoice,
+  settingsPresenterName?: string
+): PresenterProfile & { displayName: string } {
+  let voiceId: SinglePresenterVoice;
+
+  if (item?.voice === 'id-ID-ArdiNeural' || item?.voice === 'id-ID-GadisNeural') {
+    voiceId = item.voice;
+  } else if (settingsVoice === 'duo') {
+    voiceId = index % 2 === 0 ? 'id-ID-GadisNeural' : 'id-ID-ArdiNeural';
+  } else {
+    voiceId = settingsVoice;
+  }
+
+  const profile = PRESENTER_PROFILES[voiceId];
+  const displayName =
+    item?.presenterName?.trim() ||
+    (settingsVoice !== 'duo' &&
+    settingsPresenterName &&
+    settingsPresenterName.trim() !== 'Gadis & Ardi'
+      ? settingsPresenterName.trim()
+      : profile.name);
+
+  return {
+    ...profile,
+    displayName,
+  };
+}
 
 export const STUDIO_FALLBACK_BACKDROPS = [
   '/src/assets/images/studio_backdrop_kepri_1797150333030.jpg',

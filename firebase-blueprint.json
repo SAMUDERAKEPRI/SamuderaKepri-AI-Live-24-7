@@ -23,8 +23,8 @@
         },
         "presenterVoice": {
           "type": "string",
-          "enum": ["id-ID-GadisNeural", "id-ID-ArdiNeural"],
-          "description": "Selected Indonesian AI neural voice identity for the studio presenter."
+          "enum": ["id-ID-GadisNeural", "id-ID-ArdiNeural", "duo"],
+          "description": "Selected Indonesian AI neural voice mode (Gadis, Ardi, or alternating Duo)."
         },
         "presenterName": {
           "type": "string",

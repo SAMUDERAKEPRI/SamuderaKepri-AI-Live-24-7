@@ -29,7 +29,7 @@ jobs:
       - name: Generate AI broadcast playlist and edge-tts audio
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          PRESENTER_VOICE: ${{ vars.PRESENTER_VOICE || 'id-ID-GadisNeural' }}
+          PRESENTER_VOICE: ${{ vars.PRESENTER_VOICE || 'duo' }}
         run: python scripts/generate_broadcast.py
 
       - name: Commit updated broadcast assets

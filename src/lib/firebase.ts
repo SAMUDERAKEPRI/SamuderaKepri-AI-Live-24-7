@@ -93,12 +93,24 @@ async function testConnection(): Promise<void> {
 
 void testConnection();
 
+function normalizeVoice(val: unknown): PresenterVoice {
+  if (val === 'id-ID-ArdiNeural' || val === 'id-ID-GadisNeural' || val === 'duo') {
+    return val;
+  }
+  return 'duo';
+}
+
+function defaultNameForVoice(voice: PresenterVoice): string {
+  if (voice === 'id-ID-ArdiNeural') return 'Ardi';
+  if (voice === 'id-ID-GadisNeural') return 'Gadis';
+  return 'Gadis & Ardi';
+}
+
 function normalizeSettings(raw: Record<string, unknown> | undefined): BroadcastSettings {
   if (!raw) return { ...DEFAULT_BROADCAST_SETTINGS };
 
   const mode = raw.mode === 'hls' ? 'hls' : 'ai_studio';
-  const presenterVoice: PresenterVoice =
-    raw.presenterVoice === 'id-ID-ArdiNeural' ? 'id-ID-ArdiNeural' : 'id-ID-GadisNeural';
+  const presenterVoice = normalizeVoice(raw.presenterVoice);
 
   return {
     mode,
@@ -112,9 +124,7 @@ function normalizeSettings(raw: Record<string, unknown> | undefined): BroadcastS
       typeof raw.presenterName === 'string' &&
       raw.presenterName.trim().length >= BROADCAST_LIMITS.presenterNameMinLength
         ? raw.presenterName.trim().slice(0, BROADCAST_LIMITS.presenterNameMaxLength)
-        : presenterVoice === 'id-ID-ArdiNeural'
-          ? 'Ardi'
-          : 'Gadis',
+        : defaultNameForVoice(presenterVoice),
     studioTagline:
       typeof raw.studioTagline === 'string'
         ? raw.studioTagline.slice(0, BROADCAST_LIMITS.studioTaglineMaxLength)
@@ -203,8 +213,7 @@ export async function saveBroadcastSettings(
     mode: input.mode === 'hls' ? 'hls' : 'ai_studio',
     hlsUrl: input.hlsUrl.trim().slice(0, BROADCAST_LIMITS.hlsUrlMaxLength),
     tickerText: input.tickerText.trim().slice(0, BROADCAST_LIMITS.tickerTextMaxLength),
-    presenterVoice:
-      input.presenterVoice === 'id-ID-ArdiNeural' ? 'id-ID-ArdiNeural' : 'id-ID-GadisNeural',
+    presenterVoice: normalizeVoice(input.presenterVoice),
     presenterName: input.presenterName.trim().slice(0, BROADCAST_LIMITS.presenterNameMaxLength),
     studioTagline: input.studioTagline.trim().slice(0, BROADCAST_LIMITS.studioTaglineMaxLength),
     updatedAt: serverTimestamp(),

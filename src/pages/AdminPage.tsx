@@ -34,6 +34,8 @@ import {
   DEFAULT_BROADCAST_SETTINGS,
   PRESENTER_PROFILES,
   PresenterVoice,
+  resolveActivePresenter,
+  SinglePresenterVoice,
 } from '../types/broadcast';
 
 interface AdminPageProps {
@@ -163,13 +165,18 @@ export function AdminPage({ onNavigatePlayer }: AdminPageProps) {
 
   const handleVoiceChange = (voice: PresenterVoice) => {
     setPresenterVoice(voice);
-    const defaultProfile = PRESENTER_PROFILES[voice];
+    const trimmed = presenterName.trim();
     if (
-      presenterName.trim() === 'Gadis' ||
-      presenterName.trim() === 'Ardi' ||
-      !presenterName.trim()
+      !trimmed ||
+      trimmed === 'Gadis' ||
+      trimmed === 'Ardi' ||
+      trimmed === 'Gadis & Ardi'
     ) {
-      setPresenterName(defaultProfile.name);
+      if (voice === 'duo') {
+        setPresenterName('Gadis & Ardi');
+      } else {
+        setPresenterName(PRESENTER_PROFILES[voice].name);
+      }
     }
   };
 
@@ -470,37 +477,70 @@ export function AdminPage({ onNavigatePlayer }: AdminPageProps) {
                     <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
                       Suara & Karakter Presenter AI
                     </label>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {(Object.keys(PRESENTER_PROFILES) as PresenterVoice[]).map((voiceKey) => {
-                        const profile = PRESENTER_PROFILES[voiceKey];
-                        const selected = presenterVoice === voiceKey;
-                        return (
-                          <button
-                            key={voiceKey}
-                            type="button"
-                            onClick={() => handleVoiceChange(voiceKey)}
-                            className={`flex items-center gap-3 p-3 rounded-md border text-left transition-colors cursor-pointer ${
-                              selected
-                                ? 'border-[#F59E0B] bg-amber-500/10'
-                                : 'border-white/10 bg-[#0B0F17] hover:border-white/25'
-                            }`}
-                          >
-                            <img
-                              src={profile.portraitUrl}
-                              alt={profile.name}
-                              className="w-12 h-12 rounded object-cover shrink-0 border border-white/10"
-                            />
-                            <div className="min-w-0">
-                              <p className="font-display text-sm font-bold text-white truncate">
-                                {profile.name}
-                              </p>
-                              <p className="font-mono text-[11px] text-slate-400 truncate">
-                                {profile.id}
-                              </p>
-                            </div>
-                          </button>
-                        );
-                      })}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      {(Object.keys(PRESENTER_PROFILES) as SinglePresenterVoice[]).map(
+                        (voiceKey) => {
+                          const profile = PRESENTER_PROFILES[voiceKey];
+                          const selected = presenterVoice === voiceKey;
+                          return (
+                            <button
+                              key={voiceKey}
+                              type="button"
+                              onClick={() => handleVoiceChange(voiceKey)}
+                              className={`flex items-center gap-3 p-3 rounded-md border text-left transition-colors cursor-pointer ${
+                                selected
+                                  ? 'border-[#F59E0B] bg-amber-500/10'
+                                  : 'border-white/10 bg-[#0B0F17] hover:border-white/25'
+                              }`}
+                            >
+                              <img
+                                src={profile.portraitUrl}
+                                alt={profile.name}
+                                className="w-11 h-11 rounded object-cover shrink-0 border border-white/10"
+                              />
+                              <div className="min-w-0">
+                                <p className="font-display text-sm font-bold text-white truncate">
+                                  {profile.name}
+                                </p>
+                                <p className="font-mono text-[10px] text-slate-400 truncate">
+                                  {profile.id}
+                                </p>
+                              </div>
+                            </button>
+                          );
+                        }
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => handleVoiceChange('duo')}
+                        className={`flex items-center gap-3 p-3 rounded-md border text-left transition-colors cursor-pointer ${
+                          presenterVoice === 'duo'
+                            ? 'border-[#F59E0B] bg-amber-500/10'
+                            : 'border-white/10 bg-[#0B0F17] hover:border-white/25'
+                        }`}
+                      >
+                        <div className="flex -space-x-2.5 shrink-0">
+                          <img
+                            src={PRESENTER_PROFILES['id-ID-GadisNeural'].portraitUrl}
+                            alt="Gadis"
+                            className="w-9 h-9 rounded-full object-cover border border-[#0B0F17]"
+                          />
+                          <img
+                            src={PRESENTER_PROFILES['id-ID-ArdiNeural'].portraitUrl}
+                            alt="Ardi"
+                            className="w-9 h-9 rounded-full object-cover border border-[#0B0F17]"
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-display text-sm font-bold text-white truncate">
+                            Duo Bergantian
+                          </p>
+                          <p className="text-[11px] text-slate-400 truncate">
+                            Gadis & Ardi
+                          </p>
+                        </div>
+                      </button>
                     </div>
                   </div>
 
@@ -657,7 +697,7 @@ export function AdminPage({ onNavigatePlayer }: AdminPageProps) {
                     Workflow <span className="font-mono text-slate-100">.github/workflows/auto-broadcast.yml</span> berjalan tiap jam untuk mengambil 8 berita terbaru samuderakepri.co.id, menghasilkan audio <span className="font-mono">edge-tts</span> ke <span className="font-mono">public/broadcast/</span>, dan deploy otomatis ke Firebase Hosting Spark.
                   </p>
                   <p className="text-xs text-slate-400">
-                    Catatan keamanan: Untuk mengubah suara default file MP3 yang di-generate per jam, sesuaikan variabel repositori GitHub <span className="font-mono text-slate-200">PRESENTER_VOICE</span> (<span className="font-mono">id-ID-GadisNeural</span> atau <span className="font-mono">id-ID-ArdiNeural</span>).
+                    Suara presenter yang Anda simpan di sini otomatis dibaca oleh skrip GitHub Actions setiap jam (<span className="font-mono text-slate-200">duo</span>, <span className="font-mono text-slate-200">id-ID-GadisNeural</span>, atau <span className="font-mono text-slate-200">id-ID-ArdiNeural</span>).
                   </p>
                 </section>
               </div>
@@ -689,40 +729,52 @@ export function AdminPage({ onNavigatePlayer }: AdminPageProps) {
                 </div>
               ) : (
                 <div className="divide-y divide-white/10">
-                  {playlist.items.map((item, idx) => (
-                    <div
-                      key={item.id}
-                      className="p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-white/[0.02] transition-colors"
-                    >
-                      <div className="flex items-start gap-4 min-w-0">
-                        <span className="font-mono text-xs font-semibold text-amber-400 tabular-nums pt-0.5 shrink-0">
-                          {String(idx + 1).padStart(2, '0')}
-                        </span>
-                        <div className="min-w-0 space-y-1">
-                          <h3 className="text-sm font-semibold text-white leading-snug">
-                            {item.title}
-                          </h3>
-                          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-                            <span>{item.category}</span>
-                            <span aria-hidden="true">·</span>
-                            <span className="font-mono">
-                              {item.audioUrl ? 'MP3 edge-tts siap' : 'Fallback Web Speech id-ID'}
-                            </span>
+                  {playlist.items.map((item, idx) => {
+                    const segPresenter = resolveActivePresenter(
+                      item,
+                      idx,
+                      presenterVoice,
+                      presenterName
+                    );
+                    return (
+                      <div
+                        key={item.id}
+                        className="p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-white/[0.02] transition-colors"
+                      >
+                        <div className="flex items-start gap-4 min-w-0">
+                          <span className="font-mono text-xs font-semibold text-amber-400 tabular-nums pt-0.5 shrink-0">
+                            {String(idx + 1).padStart(2, '0')}
+                          </span>
+                          <div className="min-w-0 space-y-1">
+                            <h3 className="text-sm font-semibold text-white leading-snug">
+                              {item.title}
+                            </h3>
+                            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                              <span>{item.category}</span>
+                              <span aria-hidden="true">·</span>
+                              <span className="text-amber-400 font-medium">
+                                {segPresenter.displayName} ({segPresenter.id})
+                              </span>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono">
+                                {item.audioUrl ? 'MP3 edge-tts siap' : 'Fallback Web Speech id-ID'}
+                              </span>
+                            </div>
                           </div>
                         </div>
-                      </div>
 
-                      <a
-                        href={item.link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-300 hover:text-amber-400 transition-colors shrink-0 self-start sm:self-center"
-                      >
-                        <span>Buka Sumber</span>
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
-                    </div>
-                  ))}
+                        <a
+                          href={item.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-300 hover:text-amber-400 transition-colors shrink-0 self-start sm:self-center"
+                        >
+                          <span>Buka Sumber</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </section>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ExternalLink,
+  Radio,
   Settings,
   SkipBack,
   SkipForward,
@@ -14,7 +15,7 @@ import {
   BroadcastSettings,
   DEFAULT_BROADCAST_SETTINGS,
   PlaylistItem,
-  PRESENTER_PROFILES,
+  resolveActivePresenter,
   STUDIO_FALLBACK_BACKDROPS,
 } from '../types/broadcast';
 
@@ -48,6 +49,10 @@ function formatShortDate(iso: string): string {
 
 const MUTED_SEGMENT_DURATION_MS = 22000;
 const FALLBACK_SPEECH_DURATION_MS = 32000;
+const BUMPER_DURATION_MS = 1500;
+const RESTING_EQ_LEVELS: [number, number, number, number, number] = [
+  0.16, 0.2, 0.14, 0.22, 0.16,
+];
 
 export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
   const [settings, setSettings] = useState<BroadcastSettings>(DEFAULT_BROADCAST_SETTINGS);
@@ -55,13 +60,26 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isMuted, setIsMuted] = useState(true);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [isTransitioning, setIsTransitioning] = useState(false);
+  const [bumperCategory, setBumperCategory] = useState<string>('');
   const [segmentProgress, setSegmentProgress] = useState(0);
   const [nowWib, setNowWib] = useState(() => formatWibClock(new Date()));
   const [imgFallbackIdx, setImgFallbackIdx] = useState<number | null>(null);
+  const [eqLevels, setEqLevels] =
+    useState<[number, number, number, number, number]>(RESTING_EQ_LEVELS);
+  const [speechEnergy, setSpeechEnergy] = useState(0);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const timerRef = useRef<number | null>(null);
   const progressRef = useRef<number | null>(null);
+  const bumperTimerRef = useRef<number | null>(null);
+  const analyserRafRef = useRef<number | null>(null);
+
+  // Web Audio API refs (single MediaElementSource per <audio> node)
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const sourceNodeRef = useRef<MediaElementAudioSourceNode | null>(null);
+
   const isEmbedded = useMemo(() => {
     try {
       return window.self !== window.top;
@@ -100,7 +118,6 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
         setPlaylist(staticData.items);
         return;
       }
-      // Preview / pre-action mode: try live WordPress REST API silently, fallback to staticData
       const liveItems = await fetchLiveWordPressQueue();
       if (liveItems && liveItems.length > 0) {
         setPlaylist(liveItems);
@@ -126,9 +143,96 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
 
   const activeItem = playlist[currentIndex] ?? null;
 
+  const activePresenter = useMemo(
+    () =>
+      resolveActivePresenter(
+        activeItem,
+        currentIndex,
+        settings.presenterVoice,
+        settings.presenterName
+      ),
+    [activeItem, currentIndex, settings.presenterName, settings.presenterVoice]
+  );
+
   useEffect(() => {
     setImgFallbackIdx(null);
   }, [activeItem?.id]);
+
+  const stopAnalyserLoop = useCallback(() => {
+    if (analyserRafRef.current !== null) {
+      window.cancelAnimationFrame(analyserRafRef.current);
+      analyserRafRef.current = null;
+    }
+    setEqLevels(RESTING_EQ_LEVELS);
+    setSpeechEnergy(0);
+  }, []);
+
+  const ensureAudioAnalyser = useCallback((): AnalyserNode | null => {
+    const audio = audioRef.current;
+    if (!audio || typeof window === 'undefined') return null;
+
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return null;
+
+    try {
+      if (!audioCtxRef.current) {
+        audioCtxRef.current = new AudioCtx();
+      }
+      const ctx = audioCtxRef.current;
+      if (ctx.state === 'suspended') {
+        void ctx.resume();
+      }
+
+      if (!analyserRef.current) {
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 64;
+        analyser.smoothingTimeConstant = 0.72;
+        analyserRef.current = analyser;
+      }
+
+      if (!sourceNodeRef.current) {
+        const source = ctx.createMediaElementSource(audio);
+        source.connect(analyserRef.current);
+        analyserRef.current.connect(ctx.destination);
+        sourceNodeRef.current = source;
+      }
+
+      return analyserRef.current;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const startMp3AnalyserLoop = useCallback(() => {
+    stopAnalyserLoop();
+    const analyser = analyserRef.current;
+    if (!analyser) return;
+
+    const bufferLength = analyser.frequencyBinCount;
+    const dataArray = new Uint8Array(bufferLength);
+
+    const tick = () => {
+      analyser.getByteFrequencyData(dataArray);
+      // Sample 5 vocal spectrum bins (indices 1..11 cover core voice frequencies)
+      const b1 = (dataArray[1] + dataArray[2]) / 510;
+      const b2 = (dataArray[3] + dataArray[4]) / 510;
+      const b3 = (dataArray[5] + dataArray[6]) / 510;
+      const b4 = (dataArray[7] + dataArray[8]) / 510;
+      const b5 = (dataArray[9] + dataArray[10]) / 510;
+      const avg = (b1 + b2 + b3 + b4 + b5) / 5;
+
+      // Boost subtle speech dynamics while keeping silence flat
+      const shape = (v: number) => Math.min(1, Math.max(0.14, v * 1.45));
+      setEqLevels([shape(b1), shape(b2), shape(b3), shape(b4), shape(b5)]);
+      setSpeechEnergy(Math.min(1, avg * 1.5));
+
+      analyserRafRef.current = window.requestAnimationFrame(tick);
+    };
+
+    analyserRafRef.current = window.requestAnimationFrame(tick);
+  }, [stopAnalyserLoop]);
 
   const stopAllSpeechAndTimers = useCallback(() => {
     if (timerRef.current !== null) {
@@ -146,23 +250,52 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
+    stopAnalyserLoop();
     setIsSpeaking(false);
-  }, []);
+  }, [stopAnalyserLoop]);
+
+  const transitionToIndex = useCallback(
+    (computeNextIndex: (currLen: number, prevIdx: number) => number) => {
+      if (bumperTimerRef.current !== null) {
+        window.clearTimeout(bumperTimerRef.current);
+        bumperTimerRef.current = null;
+      }
+      stopAllSpeechAndTimers();
+      setSegmentProgress(0);
+
+      setPlaylist((curr) => {
+        if (curr.length === 0) return curr;
+        const targetIdx = computeNextIndex(curr.length, currentIndex);
+        const nextItem = curr[targetIdx];
+        setBumperCategory(nextItem?.category || 'Berita Terkini');
+        setIsTransitioning(true);
+        setCurrentIndex(targetIdx);
+
+        bumperTimerRef.current = window.setTimeout(() => {
+          setIsTransitioning(false);
+          bumperTimerRef.current = null;
+        }, BUMPER_DURATION_MS);
+
+        return curr;
+      });
+    },
+    [currentIndex, stopAllSpeechAndTimers]
+  );
 
   const goNext = useCallback(() => {
-    setPlaylist((curr) => {
-      if (curr.length === 0) return curr;
-      setCurrentIndex((prev) => (prev + 1) % curr.length);
-      return curr;
-    });
-  }, []);
+    transitionToIndex((len, prev) => (prev + 1) % len);
+  }, [transitionToIndex]);
 
   const goPrev = useCallback(() => {
-    setPlaylist((curr) => {
-      if (curr.length === 0) return curr;
-      setCurrentIndex((prev) => (prev - 1 + curr.length) % curr.length);
-      return curr;
-    });
+    transitionToIndex((len, prev) => (prev - 1 + len) % len);
+  }, [transitionToIndex]);
+
+  useEffect(() => {
+    return () => {
+      if (bumperTimerRef.current !== null) {
+        window.clearTimeout(bumperTimerRef.current);
+      }
+    };
   }, []);
 
   const startTimedProgression = useCallback(
@@ -181,10 +314,31 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
     [goNext]
   );
 
+  const startSpeechFallbackCadence = useCallback(() => {
+    stopAnalyserLoop();
+    const startMs = Date.now();
+    const tick = () => {
+      const t = (Date.now() - startMs) / 1000;
+      // Natural syllable cadence simulation when browser Web Speech API has no audio stream node
+      const pulse = Math.max(0, Math.sin(t * 9.5) * 0.4 + Math.cos(t * 4.2) * 0.35 + 0.25);
+      setEqLevels([
+        Math.min(1, 0.2 + pulse * 0.55),
+        Math.min(1, 0.25 + pulse * 0.72),
+        Math.min(1, 0.22 + pulse * 0.68),
+        Math.min(1, 0.2 + pulse * 0.62),
+        Math.min(1, 0.18 + pulse * 0.45),
+      ]);
+      setSpeechEnergy(pulse * 0.75);
+      analyserRafRef.current = window.requestAnimationFrame(tick);
+    };
+    analyserRafRef.current = window.requestAnimationFrame(tick);
+  }, [stopAnalyserLoop]);
+
   const speakWithWebSpeech = useCallback(
     (text: string) => {
       if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
         setIsSpeaking(true);
+        startSpeechFallbackCadence();
         startTimedProgression(FALLBACK_SPEECH_DURATION_MS);
         return;
       }
@@ -193,15 +347,13 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
         window.speechSynthesis.cancel();
         const utterance = new SpeechSynthesisUtterance(text);
         utterance.lang = 'id-ID';
-        utterance.rate = 0.98;
-        utterance.pitch = settings.presenterVoice === 'id-ID-ArdiNeural' ? 0.92 : 1.04;
+        utterance.rate = 1.04;
+        utterance.pitch = activePresenter.id === 'id-ID-ArdiNeural' ? 0.92 : 1.04;
 
         const voices = window.speechSynthesis.getVoices();
-        const idVoices = voices.filter((v) =>
-          v.lang.toLowerCase().startsWith('id')
-        );
+        const idVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('id'));
         if (idVoices.length > 0) {
-          const preferMale = settings.presenterVoice === 'id-ID-ArdiNeural';
+          const preferMale = activePresenter.id === 'id-ID-ArdiNeural';
           const matched =
             idVoices.find((v) =>
               preferMale
@@ -211,7 +363,7 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
           utterance.voice = matched;
         }
 
-        const estimatedMs = Math.max(18000, Math.min(48000, text.split(/\s+/).length * 420));
+        const estimatedMs = Math.max(18000, Math.min(48000, text.split(/\s+/).length * 400));
         const startedAt = Date.now();
         setSegmentProgress(0);
         progressRef.current = window.setInterval(() => {
@@ -219,21 +371,26 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
           setSegmentProgress(pct);
         }, 250);
 
-        utterance.onstart = () => setIsSpeaking(true);
+        utterance.onstart = () => {
+          setIsSpeaking(true);
+          startSpeechFallbackCadence();
+        };
         utterance.onend = () => {
           setIsSpeaking(false);
+          stopAnalyserLoop();
           setSegmentProgress(100);
-          timerRef.current = window.setTimeout(() => goNext(), 1000);
+          timerRef.current = window.setTimeout(() => goNext(), 600);
         };
         utterance.onerror = () => {
           setIsSpeaking(false);
+          stopAnalyserLoop();
           startTimedProgression(FALLBACK_SPEECH_DURATION_MS);
         };
 
         setIsSpeaking(true);
+        startSpeechFallbackCadence();
         window.speechSynthesis.speak(utterance);
 
-        // Safety timeout in case speechSynthesis hangs silently
         timerRef.current = window.setTimeout(() => {
           window.speechSynthesis.cancel();
           goNext();
@@ -242,7 +399,13 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
         startTimedProgression(FALLBACK_SPEECH_DURATION_MS);
       }
     },
-    [goNext, settings.presenterVoice, startTimedProgression]
+    [
+      activePresenter.id,
+      goNext,
+      startSpeechFallbackCadence,
+      startTimedProgression,
+      stopAnalyserLoop,
+    ]
   );
 
   // Playback orchestration in AI Studio mode
@@ -253,7 +416,7 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
     if (settings.mode === 'hls' && settings.hlsUrl) {
       return;
     }
-    if (!activeItem) {
+    if (!activeItem || isTransitioning) {
       return;
     }
 
@@ -267,6 +430,7 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
     if (activeItem.audioUrl) {
       const audio = audioRef.current;
       if (audio) {
+        audio.crossOrigin = 'anonymous';
         audio.src = activeItem.audioUrl;
         audio.muted = false;
 
@@ -277,8 +441,9 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
         };
         const handleEnded = () => {
           setIsSpeaking(false);
+          stopAnalyserLoop();
           setSegmentProgress(100);
-          timerRef.current = window.setTimeout(() => goNext(), 900);
+          timerRef.current = window.setTimeout(() => goNext(), 450);
         };
         const handleError = () => {
           speakWithWebSpeech(activeItem.script);
@@ -288,13 +453,19 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
         audio.addEventListener('ended', handleEnded);
         audio.addEventListener('error', handleError);
 
+        ensureAudioAnalyser();
+
         audio
           .play()
           .then(() => {
             setIsSpeaking(true);
+            if (analyserRef.current) {
+              startMp3AnalyserLoop();
+            } else {
+              startSpeechFallbackCadence();
+            }
           })
           .catch(() => {
-            // If autoplay blocked or audio file missing, try Web Speech or prompt unmute
             speakWithWebSpeech(activeItem.script);
           });
 
@@ -314,21 +485,26 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
     };
   }, [
     activeItem,
+    ensureAudioAnalyser,
     goNext,
     isMuted,
+    isTransitioning,
     settings.hlsUrl,
     settings.mode,
     speakWithWebSpeech,
+    startMp3AnalyserLoop,
+    startSpeechFallbackCadence,
     startTimedProgression,
     stopAllSpeechAndTimers,
+    stopAnalyserLoop,
   ]);
 
   const handleToggleMute = () => {
+    if (isMuted) {
+      ensureAudioAnalyser();
+    }
     setIsMuted((prev) => !prev);
   };
-
-  const presenter =
-    PRESENTER_PROFILES[settings.presenterVoice] || PRESENTER_PROFILES['id-ID-GadisNeural'];
 
   const isHlsActive = settings.mode === 'hls' && Boolean(settings.hlsUrl.trim());
 
@@ -358,10 +534,13 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
     return items.join('   ·   ');
   }, [playlist, settings.tickerText]);
 
+  const isActivelyTalking = isSpeaking && !isMuted && !isTransitioning && speechEnergy > 0.08;
+  const presenterFrameScale = isActivelyTalking ? 1 + speechEnergy * 0.022 : 1;
+
   return (
     <main className="relative w-screen h-screen overflow-hidden bg-[#0B0F17] text-slate-50 select-none">
-      {/* Hidden HTML5 audio element for edge-tts MP3 playback */}
-      <audio ref={audioRef} preload="auto" className="hidden" />
+      {/* Hidden HTML5 audio element connected to Web Audio AnalyserNode */}
+      <audio ref={audioRef} crossOrigin="anonymous" preload="auto" className="hidden" />
 
       {/* Main Broadcast Canvas */}
       {isHlsActive ? (
@@ -374,11 +553,12 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
             alt={activeItem?.title || 'SamuderaKepri TV Studio'}
             referrerPolicy="no-referrer"
             onError={() => setImgFallbackIdx(currentIndex)}
-            className="w-full h-full object-cover animate-ken-burns"
+            className={`w-full h-full object-cover animate-ken-burns transition-opacity duration-500 ${
+              isTransitioning ? 'opacity-45' : 'opacity-100'
+            }`}
           />
-          {/* Editorial contrast scrims */}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0B0F17] via-[#0B0F17]/45 to-[#0B0F17]/50" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#0B0F17]/80 via-transparent to-[#0B0F17]/50" />
+          {/* Subtle atmospheric scrims */}
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0B0F17]/90 via-transparent to-[#0B0F17]/40" />
         </div>
       )}
 
@@ -415,60 +595,82 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
         </div>
       </div>
 
-      {/* Presenter Studio PiP Overlay positioned cleanly above the compact Lower-Third */}
+      {/* 1.5s Studio News Bumper Overlay during segment transitions */}
+      {!isHlsActive && isTransitioning && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="absolute inset-0 z-30 flex items-center justify-center pointer-events-none px-4"
+        >
+          <div className="bg-[#0B0F17]/92 backdrop-blur-md border border-amber-500/60 px-6 py-4 rounded-sm shadow-2xl flex items-center gap-3.5">
+            <Radio className="w-5 h-5 text-[#F59E0B] animate-pulse shrink-0" />
+            <div className="space-y-0.5">
+              <p className="font-mono text-[11px] font-semibold tracking-widest text-amber-400 uppercase">
+                BERITA SELANJUTNYA
+              </p>
+              <p className="font-display text-lg sm:text-xl font-bold text-white uppercase tracking-wide">
+                {bumperCategory || 'SAMUDERAKEPRI TV'}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Audio-Reactive Presenter Studio PiP Overlay */}
       {!isHlsActive && (
         <aside
           aria-label="Presenter Studio AI"
-          className="hidden sm:flex absolute right-4 sm:right-6 bottom-40 md:bottom-44 z-20 flex-col w-36 md:w-44 bg-[#0B0F17]/92 backdrop-blur-md border border-amber-500/40 rounded-sm overflow-hidden shadow-2xl"
+          style={{
+            transform: `scale(${presenterFrameScale.toFixed(4)})`,
+          }}
+          className={`hidden sm:flex absolute right-4 sm:right-6 bottom-40 md:bottom-44 z-20 flex-col w-36 md:w-44 bg-[#0B0F17]/92 backdrop-blur-md rounded-sm overflow-hidden transition-[transform,border-color,box-shadow] duration-100 ${
+            isActivelyTalking
+              ? 'border border-[#F59E0B] shadow-[0_0_24px_rgba(245,158,11,0.3)]'
+              : 'border border-amber-500/35 shadow-2xl'
+          }`}
         >
           <div className="relative aspect-square w-full overflow-hidden bg-slate-900">
             <img
-              src={presenter.portraitUrl}
-              alt={`${settings.presenterName} — ${presenter.role}`}
+              src={activePresenter.portraitUrl}
+              alt={`${activePresenter.displayName} — ${activePresenter.role}`}
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#0B0F17] via-transparent to-transparent" />
 
-            {/* Equalizer & Speaking State */}
+            {/* Real-Time Audio-Reactive Equalizer & Active Presenter Status */}
             <div className="absolute bottom-2 left-2.5 right-2.5 flex items-end justify-between gap-2">
               <div className="min-w-0">
                 <p className="font-display text-xs font-bold text-white truncate">
-                  {settings.presenterName || presenter.name}
+                  {activePresenter.displayName}
                 </p>
                 <p className="text-[10px] text-amber-400 font-medium truncate">
-                  {isSpeaking && !isMuted ? 'Sedang Membacakan' : 'Presenter AI'}
+                  {isTransitioning
+                    ? 'Transisi Segmen'
+                    : isMuted
+                      ? 'Presenter AI'
+                      : isActivelyTalking
+                        ? 'Sedang Membacakan'
+                        : isSpeaking
+                          ? 'Jeda Napas'
+                          : 'Presenter AI'}
                 </p>
               </div>
               <div
-                className="flex items-end gap-0.5 h-4 shrink-0 pb-0.5"
+                className="flex items-end gap-0.5 h-5 shrink-0 pb-0.5"
                 aria-hidden="true"
               >
-                <span
-                  className={`w-1 bg-[#F59E0B] rounded-t-xs ${
-                    isSpeaking && !isMuted ? 'h-full animate-eq-1' : 'h-1.5 opacity-40'
-                  }`}
-                />
-                <span
-                  className={`w-1 bg-[#F59E0B] rounded-t-xs ${
-                    isSpeaking && !isMuted ? 'h-full animate-eq-2' : 'h-2 opacity-40'
-                  }`}
-                />
-                <span
-                  className={`w-1 bg-[#F59E0B] rounded-t-xs ${
-                    isSpeaking && !isMuted ? 'h-full animate-eq-3' : 'h-1 opacity-40'
-                  }`}
-                />
-                <span
-                  className={`w-1 bg-[#F59E0B] rounded-t-xs ${
-                    isSpeaking && !isMuted ? 'h-full animate-eq-4' : 'h-2.5 opacity-40'
-                  }`}
-                />
-                <span
-                  className={`w-1 bg-[#F59E0B] rounded-t-xs ${
-                    isSpeaking && !isMuted ? 'h-full animate-eq-5' : 'h-1.5 opacity-40'
-                  }`}
-                />
+                {eqLevels.map((lvl, idx) => (
+                  <span
+                    key={idx}
+                    style={{
+                      transform: `scaleY(${isSpeaking && !isMuted && !isTransitioning ? lvl.toFixed(3) : 0.16})`,
+                    }}
+                    className={`w-1 h-full bg-[#F59E0B] rounded-t-xs origin-bottom transition-transform duration-75 ${
+                      isSpeaking && !isMuted && !isTransitioning ? 'opacity-100' : 'opacity-35'
+                    }`}
+                  />
+                ))}
               </div>
             </div>
           </div>
@@ -498,6 +700,12 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
                   </span>
                   <span className="text-slate-300 whitespace-nowrap">
                     {formatShortDate(activeItem.publishedAt)}
+                  </span>
+                  <span className="hidden md:inline text-slate-500" aria-hidden="true">
+                    ·
+                  </span>
+                  <span className="hidden md:inline text-amber-400/90 font-medium whitespace-nowrap">
+                    {activePresenter.displayName}
                   </span>
                 </>
               ) : (
