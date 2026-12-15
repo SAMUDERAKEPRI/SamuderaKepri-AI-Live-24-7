@@ -29,10 +29,9 @@ OUTPUT_DIR = ROOT_DIR / "public" / "broadcast"
 PLAYLIST_PATH = OUTPUT_DIR / "playlist.json"
 FIREBASE_CONFIG_PATH = ROOT_DIR / "firebase-applet-config.json"
 
-VALID_VOICES = ("id-ID-GadisNeural", "id-ID-ArdiNeural", "id-ID-RonnyPaslan", "duo")
+VALID_VOICES = ("id-ID-GadisNeural", "id-ID-RonnyPaslan", "duo")
 VOICE_LABELS = {
     "id-ID-GadisNeural": "Gadis",
-    "id-ID-ArdiNeural": "Ardi",
     "id-ID-RonnyPaslan": "Ronny Paslan",
 }
 
@@ -186,10 +185,8 @@ def resolve_segment_voice(voice_mode: str, index: int) -> tuple[str, str]:
             return "id-ID-GadisNeural", "Gadis"
         else:
             return "id-ID-ArdiNeural", "Ronny Paslan"
-    if voice_mode == "id-ID-RonnyPaslan":
+    if voice_mode in ("id-ID-RonnyPaslan", "ronny_paslan", "id-ID-ArdiNeural"):
         return "id-ID-ArdiNeural", "Ronny Paslan"
-    if voice_mode == "id-ID-ArdiNeural":
-        return "id-ID-ArdiNeural", "Ardi"
     return "id-ID-GadisNeural", "Gadis"
 
 

@@ -95,21 +95,22 @@ void testConnection();
 
 function normalizeVoice(val: unknown): PresenterVoice {
   if (
-    val === 'id-ID-ArdiNeural' ||
+    val === 'id-ID-RonnyPaslan' ||
     val === 'id-ID-GadisNeural' ||
-    val === 'ronny_paslan' ||
     val === 'duo'
   ) {
     return val;
+  }
+  if (val === 'id-ID-ArdiNeural' || val === 'ronny_paslan') {
+    return 'id-ID-RonnyPaslan';
   }
   return 'duo';
 }
 
 function defaultNameForVoice(voice: PresenterVoice): string {
-  if (voice === 'id-ID-ArdiNeural') return 'Ardi';
+  if (voice === 'id-ID-RonnyPaslan') return 'Ronny Paslan';
   if (voice === 'id-ID-GadisNeural') return 'Gadis';
-  if (voice === 'ronny_paslan') return 'Ronny Paslan';
-  return 'Gadis & Ardi';
+  return 'Gadis & Ronny Paslan';
 }
 
 function normalizeSettings(raw: Record<string, unknown> | undefined): BroadcastSettings {

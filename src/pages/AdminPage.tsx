@@ -599,8 +599,8 @@ export function AdminPage({ onNavigatePlayer }: AdminPageProps) {
                             className="w-9 h-9 rounded-full object-cover border border-[#0B0F17]"
                           />
                           <img
-                            src={PRESENTER_PROFILES['id-ID-ArdiNeural'].portraitUrl}
-                            alt="Ardi"
+                            src={PRESENTER_PROFILES['id-ID-RonnyPaslan'].portraitUrl}
+                            alt="Ronny Paslan"
                             decoding="async"
                             className="w-9 h-9 rounded-full object-cover border border-[#0B0F17]"
                           />
@@ -610,7 +610,7 @@ export function AdminPage({ onNavigatePlayer }: AdminPageProps) {
                             Duo Bergantian
                           </p>
                           <p className="text-[11px] text-slate-400 truncate">
-                            Gadis & Ardi
+                            Gadis & Ronny Paslan
                           </p>
                         </div>
                       </button>

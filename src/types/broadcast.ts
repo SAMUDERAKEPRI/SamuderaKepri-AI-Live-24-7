@@ -1,10 +1,6 @@
 export type BroadcastMode = 'ai_studio' | 'hls';
 
-export type SinglePresenterVoice =
-  | 'id-ID-GadisNeural'
-  | 'id-ID-ArdiNeural'
-  | 'id-ID-RonnyPaslan'
-  | 'ronny_paslan';
+export type SinglePresenterVoice = 'id-ID-GadisNeural' | 'id-ID-RonnyPaslan';
 
 export type PresenterVoice = SinglePresenterVoice | 'duo';
 
@@ -72,29 +68,13 @@ export const PRESENTER_PROFILES: Record<SinglePresenterVoice, PresenterProfile> 
   'id-ID-GadisNeural': {
     id: 'id-ID-GadisNeural',
     name: 'Gadis',
-    label: 'Gadis (Suara Wanita · id-ID-GadisNeural)',
+    label: 'Gadis (Presenter Wanita)',
     role: 'Presenter AI',
     portraitUrl: '/src/assets/images/presenter_gadis_1797150332924.webp',
     fallbackPortraitUrl: '/src/assets/images/presenter_gadis_1797150332924.webp',
   },
-  'id-ID-ArdiNeural': {
-    id: 'id-ID-ArdiNeural',
-    name: 'Ardi',
-    label: 'Ardi (Suara Pria · id-ID-ArdiNeural)',
-    role: 'Presenter AI',
-    portraitUrl: '/src/assets/images/presenter_ardi_1797150334516.webp',
-    fallbackPortraitUrl: '/src/assets/images/presenter_ardi_1797150334516.webp',
-  },
   'id-ID-RonnyPaslan': {
     id: 'id-ID-RonnyPaslan',
-    name: 'Ronny Paslan',
-    label: 'Ronny Paslan (Pimpinan Umum & Redaktur Eksekutif)',
-    role: 'Anchor Utama · Pimpinan Redaksi',
-    portraitUrl: '/src/assets/images/presenter_ronny_paslan.webp',
-    fallbackPortraitUrl: '/src/assets/images/presenter_ronny_paslan.jpg',
-  },
-  'ronny_paslan': {
-    id: 'ronny_paslan',
     name: 'Ronny Paslan',
     label: 'Ronny Paslan (Pimpinan Umum & Redaktur Eksekutif)',
     role: 'Anchor Utama · Pimpinan Redaksi',
@@ -111,12 +91,13 @@ export function resolveActivePresenter(
 ): PresenterProfile & { displayName: string } {
   let voiceId: SinglePresenterVoice;
 
-  if (item?.voice === 'id-ID-ArdiNeural' || item?.voice === 'id-ID-GadisNeural' || item?.voice === 'id-ID-RonnyPaslan') {
-    voiceId = item.voice;
+  const rawVoice = String(item?.voice || settingsVoice);
+  if (rawVoice === 'id-ID-GadisNeural') {
+    voiceId = 'id-ID-GadisNeural';
   } else if (settingsVoice === 'duo') {
     voiceId = index % 2 === 0 ? 'id-ID-GadisNeural' : 'id-ID-RonnyPaslan';
   } else {
-    voiceId = settingsVoice as SinglePresenterVoice;
+    voiceId = 'id-ID-RonnyPaslan';
   }
 
   const profile = PRESENTER_PROFILES[voiceId] || PRESENTER_PROFILES['id-ID-RonnyPaslan'];
@@ -148,4 +129,3 @@ export function resolvePresenterAudioUrl(
   if (!item) return '';
   return item.audioUrl || '';
 }
-

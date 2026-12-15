@@ -351,7 +351,7 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
         utterance.lang = 'id-ID';
         utterance.rate = 1.04;
         utterance.pitch =
-          activePresenter.id === 'id-ID-ArdiNeural' || activePresenter.id === 'ronny_paslan'
+          activePresenter.id === 'id-ID-RonnyPaslan'
             ? 0.92
             : 1.04;
 
@@ -359,7 +359,7 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
         const idVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('id'));
         if (idVoices.length > 0) {
           const preferMale =
-            activePresenter.id === 'id-ID-ArdiNeural' || activePresenter.id === 'ronny_paslan';
+            activePresenter.id === 'id-ID-RonnyPaslan';
           const matched =
             idVoices.find((v) =>
               preferMale
@@ -458,9 +458,9 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
           timerRef.current = window.setTimeout(() => goNext(), 450);
         };
         const handleError = () => {
-          const ronnyFallback = PRESENTER_PROFILES.ronny_paslan.audioUrl;
+          const ronnyFallback = PRESENTER_PROFILES['id-ID-RonnyPaslan'].audioUrl;
           if (
-            (settings.presenterVoice === 'ronny_paslan' || activePresenter.id === 'ronny_paslan') &&
+            (settings.presenterVoice === 'id-ID-RonnyPaslan' || activePresenter.id === 'id-ID-RonnyPaslan') &&
             ronnyFallback &&
             !audio.src.endsWith(ronnyFallback)
           ) {
