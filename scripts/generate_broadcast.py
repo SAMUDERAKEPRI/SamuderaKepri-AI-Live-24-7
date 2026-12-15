@@ -29,21 +29,20 @@ OUTPUT_DIR = ROOT_DIR / "public" / "broadcast"
 PLAYLIST_PATH = OUTPUT_DIR / "playlist.json"
 FIREBASE_CONFIG_PATH = ROOT_DIR / "firebase-applet-config.json"
 
-VALID_VOICES = ("id-ID-GadisNeural", "id-ID-ArdiNeural", "ronny_paslan", "duo")
+VALID_VOICES = ("id-ID-GadisNeural", "id-ID-ArdiNeural", "id-ID-RonnyPaslan", "duo")
 VOICE_LABELS = {
     "id-ID-GadisNeural": "Gadis",
     "id-ID-ArdiNeural": "Ardi",
-    "ronny_paslan": "Ronny Paslan",
+    "id-ID-RonnyPaslan": "Ronny Paslan",
 }
-RONNY_AUDIO_FILENAME = "news_ronny_paslan.mp3"
 
 SEGMENT_OPENERS = [
     "Selamat mengikuti siaran SamuderaKepri TV. Kabar pertama datang dari kanal {category}.",
     "Beralih ke informasi selanjutnya dari {category}.",
     "Sementara itu pemirsa, informasi dari kanal {category}.",
-    "Kabar berikutnya datang dari {category}.",
+    "Kabar berikutnya datang dari kanal {category}.",
     "Pemirsa, kita simak perkembangan terbaru di kanal {category}.",
-    "Informasi lain yang kami himpun dari {category}.",
+    "Informasi lain yang kami himpun dari kanal {category}.",
     "Masih bersama SamuderaKepri TV, berikutnya dari kanal {category}.",
     "Sebagai penutup segmen berita kali ini, dari kanal {category}.",
 ]
@@ -180,13 +179,18 @@ def fetch_firestore_voice_preference() -> str:
     return fallback_voice
 
 
-def resolve_segment_voice(voice_mode: str, index: int) -> str:
+def resolve_segment_voice(voice_mode: str, index: int) -> tuple[str, str]:
     if voice_mode == "duo":
-        # Segmen ganjil (1,3,5,7) -> Gadis, segmen genap (2,4,6,8) -> Ardi
-        return "id-ID-GadisNeural" if index % 2 == 1 else "id-ID-ArdiNeural"
-    if voice_mode in VOICE_LABELS:
-        return voice_mode
-    return "id-ID-GadisNeural"
+        # Segmen ganjil (1,3,5,7) -> Gadis, segmen genap (2,4,6,8) -> Ronny Paslan
+        if index % 2 == 1:
+            return "id-ID-GadisNeural", "Gadis"
+        else:
+            return "id-ID-ArdiNeural", "Ronny Paslan"
+    if voice_mode == "id-ID-RonnyPaslan":
+        return "id-ID-ArdiNeural", "Ronny Paslan"
+    if voice_mode == "id-ID-ArdiNeural":
+        return "id-ID-ArdiNeural", "Ardi"
+    return "id-ID-GadisNeural", "Gadis"
 
 
 def build_fallback_script(
@@ -311,8 +315,7 @@ async def main() -> None:
         link = str(post.get("link", "https://www.samuderakepri.co.id"))
         published_at = str(post.get("date_gmt") or post.get("date") or "")
 
-        segment_voice = resolve_segment_voice(voice_mode, index)
-        presenter_name = VOICE_LABELS.get(segment_voice, "Gadis")
+        segment_voice, presenter_name = resolve_segment_voice(voice_mode, index)
 
         script = generate_tv_script_with_gemini(
             title=title,
@@ -330,31 +333,20 @@ async def main() -> None:
                 index=index,
             )
 
-        ronny_audio_path = OUTPUT_DIR / RONNY_AUDIO_FILENAME
-        tts_voice = "id-ID-ArdiNeural" if segment_voice == "ronny_paslan" else segment_voice
         audio_filename = f"news_{post_id}.mp3"
         audio_path = OUTPUT_DIR / audio_filename
+        active_filenames.add(audio_filename)
 
-        print(f"[INFO] ({index}/8) Generating TTS ({presenter_name} / {tts_voice}): {audio_filename}")
-        tts_success = False
+        print(f"[INFO] ({index}/8) Generating TTS ({presenter_name} / {segment_voice}): {audio_filename}")
         for attempt in range(3):
             try:
-                await synthesize_audio(script, tts_voice, audio_path)
-                tts_success = True
+                await synthesize_audio(script, segment_voice, audio_path)
                 break
             except Exception as exc:
                 if attempt == 2:
-                    if segment_voice == "ronny_paslan" and ronny_audio_path.exists():
-                        print(f"[WARN] TTS failed for {audio_filename}, falling back to {RONNY_AUDIO_FILENAME}: {exc}")
-                        audio_filename = RONNY_AUDIO_FILENAME
-                    else:
-                        raise
-                else:
-                    print(f"[WARN] edge-tts retry {attempt + 1} for {audio_filename}: {exc}")
-                    await asyncio.sleep(2)
-
-        if tts_success or audio_filename == RONNY_AUDIO_FILENAME:
-            active_filenames.add(audio_filename)
+                    raise
+                print(f"[WARN] edge-tts retry {attempt + 1} for {audio_filename}: {exc}")
+                await asyncio.sleep(2)
 
         if gemini_api_key:
             time.sleep(0.5)
@@ -374,10 +366,8 @@ async def main() -> None:
             }
         )
 
-    # Remove stale MP3 files so repository stays lightweight (always preserve Ronny Paslan's authentic audio)
+    # Remove stale MP3 files so repository stays lightweight
     for existing_mp3 in OUTPUT_DIR.glob("news_*.mp3"):
-        if existing_mp3.name == RONNY_AUDIO_FILENAME:
-            continue
         if existing_mp3.name not in active_filenames:
             print(f"[INFO] Removing stale audio: {existing_mp3.name}")
             existing_mp3.unlink(missing_ok=True)
