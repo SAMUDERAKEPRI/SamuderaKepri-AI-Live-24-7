@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
@@ -12,10 +12,13 @@ import {
   ExternalLink,
   LogOut,
   MonitorPlay,
+  Play,
   Radio,
   Save,
   ShieldAlert,
+  Square,
   Tv,
+  Volume2,
 } from 'lucide-react';
 import {
   auth,
@@ -163,6 +166,37 @@ export function AdminPage({ onNavigatePlayer }: AdminPageProps) {
     }
   };
 
+  const [previewingVoice, setPreviewingVoice] = useState<string | null>(null);
+  const previewAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (previewAudioRef.current) {
+        previewAudioRef.current.pause();
+        previewAudioRef.current = null;
+      }
+    };
+  }, []);
+
+  const toggleVoicePreview = (voiceKey: string, audioUrl?: string) => {
+    if (!audioUrl) return;
+    if (previewingVoice === voiceKey && previewAudioRef.current) {
+      previewAudioRef.current.pause();
+      previewAudioRef.current.currentTime = 0;
+      setPreviewingVoice(null);
+      return;
+    }
+    if (previewAudioRef.current) {
+      previewAudioRef.current.pause();
+    }
+    const audio = new Audio(audioUrl);
+    previewAudioRef.current = audio;
+    setPreviewingVoice(voiceKey);
+    audio.onended = () => setPreviewingVoice(null);
+    audio.onerror = () => setPreviewingVoice(null);
+    audio.play().catch(() => setPreviewingVoice(null));
+  };
+
   const handleVoiceChange = (voice: PresenterVoice) => {
     setPresenterVoice(voice);
     const trimmed = presenterName.trim();
@@ -170,6 +204,7 @@ export function AdminPage({ onNavigatePlayer }: AdminPageProps) {
       !trimmed ||
       trimmed === 'Gadis' ||
       trimmed === 'Ardi' ||
+      trimmed === 'Ronny Paslan' ||
       trimmed === 'Gadis & Ardi'
     ) {
       if (voice === 'duo') {
@@ -482,11 +517,19 @@ export function AdminPage({ onNavigatePlayer }: AdminPageProps) {
                         (voiceKey) => {
                           const profile = PRESENTER_PROFILES[voiceKey];
                           const selected = presenterVoice === voiceKey;
+                          const isPreviewing = previewingVoice === voiceKey;
                           return (
-                            <button
+                            <div
                               key={voiceKey}
-                              type="button"
                               onClick={() => handleVoiceChange(voiceKey)}
+                              role="button"
+                              tabIndex={0}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  handleVoiceChange(voiceKey);
+                                }
+                              }}
                               className={`flex items-center gap-3 p-3 rounded-md border text-left transition-colors cursor-pointer ${
                                 selected
                                   ? 'border-[#F59E0B] bg-amber-500/10'
@@ -497,9 +540,14 @@ export function AdminPage({ onNavigatePlayer }: AdminPageProps) {
                                 src={profile.portraitUrl}
                                 alt={profile.name}
                                 decoding="async"
+                                onError={(e) => {
+                                  if (profile.fallbackPortraitUrl && e.currentTarget.src !== profile.fallbackPortraitUrl) {
+                                    e.currentTarget.src = profile.fallbackPortraitUrl;
+                                  }
+                                }}
                                 className="w-11 h-11 rounded object-cover shrink-0 border border-white/10"
                               />
-                              <div className="min-w-0">
+                              <div className="min-w-0 flex-1">
                                 <p className="font-display text-sm font-bold text-white truncate">
                                   {profile.name}
                                 </p>
@@ -507,7 +555,29 @@ export function AdminPage({ onNavigatePlayer }: AdminPageProps) {
                                   {profile.id}
                                 </p>
                               </div>
-                            </button>
+                              {profile.audioUrl && (
+                                <button
+                                  type="button"
+                                  title={isPreviewing ? 'Hentikan pratinjau suara' : 'Putar sampel suara'}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    toggleVoicePreview(voiceKey, profile.audioUrl);
+                                  }}
+                                  className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[10px] font-medium border transition-colors shrink-0 ${
+                                    isPreviewing
+                                      ? 'border-amber-400 bg-amber-500/20 text-amber-300'
+                                      : 'border-white/15 bg-white/5 text-slate-300 hover:border-white/30 hover:text-white'
+                                  }`}
+                                >
+                                  {isPreviewing ? (
+                                    <Square className="w-3 h-3 fill-current" />
+                                  ) : (
+                                    <Volume2 className="w-3 h-3" />
+                                  )}
+                                  <span>{isPreviewing ? 'Stop' : 'Sampel'}</span>
+                                </button>
+                              )}
+                            </div>
                           );
                         }
                       )}

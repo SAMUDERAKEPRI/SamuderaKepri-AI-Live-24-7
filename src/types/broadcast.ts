@@ -1,6 +1,9 @@
 export type BroadcastMode = 'ai_studio' | 'hls';
 
-export type SinglePresenterVoice = 'id-ID-GadisNeural' | 'id-ID-ArdiNeural';
+export type SinglePresenterVoice =
+  | 'id-ID-GadisNeural'
+  | 'id-ID-ArdiNeural'
+  | 'ronny_paslan';
 
 export type PresenterVoice = SinglePresenterVoice | 'duo';
 
@@ -60,6 +63,8 @@ export interface PresenterProfile {
   label: string;
   role: string;
   portraitUrl: string;
+  fallbackPortraitUrl?: string;
+  audioUrl?: string;
 }
 
 export const PRESENTER_PROFILES: Record<SinglePresenterVoice, PresenterProfile> = {
@@ -69,6 +74,7 @@ export const PRESENTER_PROFILES: Record<SinglePresenterVoice, PresenterProfile> 
     label: 'Gadis (Suara Wanita · id-ID-GadisNeural)',
     role: 'Presenter AI',
     portraitUrl: '/src/assets/images/presenter_gadis_1797150332924.webp',
+    fallbackPortraitUrl: '/src/assets/images/presenter_gadis_1797150332924.jpg',
   },
   'id-ID-ArdiNeural': {
     id: 'id-ID-ArdiNeural',
@@ -76,6 +82,16 @@ export const PRESENTER_PROFILES: Record<SinglePresenterVoice, PresenterProfile> 
     label: 'Ardi (Suara Pria · id-ID-ArdiNeural)',
     role: 'Presenter AI',
     portraitUrl: '/src/assets/images/presenter_ardi_1797150334516.webp',
+    fallbackPortraitUrl: '/src/assets/images/presenter_ardi_1797150334516.jpg',
+  },
+  ronny_paslan: {
+    id: 'ronny_paslan',
+    name: 'Ronny Paslan',
+    label: 'Ronny Paslan (Suara Asli · Presenter Ke-3)',
+    role: 'Presenter Utama',
+    portraitUrl: '/src/assets/images/presenter_ronny_paslan.jpg',
+    fallbackPortraitUrl: '/src/assets/images/presenter_ardi_1797150334516.webp',
+    audioUrl: '/broadcast/news_ronny_paslan.mp3',
   },
 };
 
@@ -87,7 +103,9 @@ export function resolveActivePresenter(
 ): PresenterProfile & { displayName: string } {
   let voiceId: SinglePresenterVoice;
 
-  if (item?.voice === 'id-ID-ArdiNeural' || item?.voice === 'id-ID-GadisNeural') {
+  if (settingsVoice === 'ronny_paslan' || item?.voice === 'ronny_paslan') {
+    voiceId = 'ronny_paslan';
+  } else if (item?.voice === 'id-ID-ArdiNeural' || item?.voice === 'id-ID-GadisNeural') {
     voiceId = item.voice;
   } else if (settingsVoice === 'duo') {
     voiceId = index % 2 === 0 ? 'id-ID-GadisNeural' : 'id-ID-ArdiNeural';
@@ -97,17 +115,30 @@ export function resolveActivePresenter(
 
   const profile = PRESENTER_PROFILES[voiceId];
   const displayName =
-    item?.presenterName?.trim() ||
-    (settingsVoice !== 'duo' &&
-    settingsPresenterName &&
-    settingsPresenterName.trim() !== 'Gadis & Ardi'
-      ? settingsPresenterName.trim()
-      : profile.name);
+    voiceId === 'ronny_paslan'
+      ? profile.name
+      : item?.presenterName?.trim() ||
+        (settingsVoice !== 'duo' &&
+        settingsPresenterName &&
+        settingsPresenterName.trim() !== 'Gadis & Ardi'
+          ? settingsPresenterName.trim()
+          : profile.name);
 
   return {
     ...profile,
     displayName,
   };
+}
+
+export function resolvePresenterAudioUrl(
+  item: PlaylistItem | null | undefined,
+  activePresenter: PresenterProfile,
+  settingsVoice: PresenterVoice
+): string {
+  if (settingsVoice === 'ronny_paslan' || activePresenter.id === 'ronny_paslan') {
+    return PRESENTER_PROFILES.ronny_paslan.audioUrl || item?.audioUrl || '';
+  }
+  return item?.audioUrl || '';
 }
 
 export const STUDIO_FALLBACK_BACKDROPS = [

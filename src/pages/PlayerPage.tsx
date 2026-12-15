@@ -16,6 +16,7 @@ import {
   DEFAULT_BROADCAST_SETTINGS,
   PlaylistItem,
   resolveActivePresenter,
+  resolvePresenterAudioUrl,
   STUDIO_FALLBACK_BACKDROPS,
 } from '../types/broadcast';
 
@@ -348,12 +349,16 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
         const utterance = new SpeechSynthesisUtterance(text);
         utterance.lang = 'id-ID';
         utterance.rate = 1.04;
-        utterance.pitch = activePresenter.id === 'id-ID-ArdiNeural' ? 0.92 : 1.04;
+        utterance.pitch =
+          activePresenter.id === 'id-ID-ArdiNeural' || activePresenter.id === 'ronny_paslan'
+            ? 0.92
+            : 1.04;
 
         const voices = window.speechSynthesis.getVoices();
         const idVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('id'));
         if (idVoices.length > 0) {
-          const preferMale = activePresenter.id === 'id-ID-ArdiNeural';
+          const preferMale =
+            activePresenter.id === 'id-ID-ArdiNeural' || activePresenter.id === 'ronny_paslan';
           const matched =
             idVoices.find((v) =>
               preferMale
@@ -427,11 +432,17 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
       };
     }
 
-    if (activeItem.audioUrl) {
+    const resolvedAudioUrl = resolvePresenterAudioUrl(
+      activeItem,
+      activePresenter,
+      settings.presenterVoice
+    );
+
+    if (resolvedAudioUrl) {
       const audio = audioRef.current;
       if (audio) {
         audio.crossOrigin = 'anonymous';
-        audio.src = activeItem.audioUrl;
+        audio.src = resolvedAudioUrl;
         audio.muted = false;
 
         const handleTimeUpdate = () => {
@@ -636,6 +647,14 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
               alt={`${activePresenter.displayName} — ${activePresenter.role}`}
               referrerPolicy="no-referrer"
               decoding="async"
+              onError={(e) => {
+                if (
+                  activePresenter.fallbackPortraitUrl &&
+                  e.currentTarget.src !== activePresenter.fallbackPortraitUrl
+                ) {
+                  e.currentTarget.src = activePresenter.fallbackPortraitUrl;
+                }
+              }}
               className="w-full h-full object-cover"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#0B0F17] via-transparent to-transparent" />

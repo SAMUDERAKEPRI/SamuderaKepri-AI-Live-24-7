@@ -94,7 +94,12 @@ async function testConnection(): Promise<void> {
 void testConnection();
 
 function normalizeVoice(val: unknown): PresenterVoice {
-  if (val === 'id-ID-ArdiNeural' || val === 'id-ID-GadisNeural' || val === 'duo') {
+  if (
+    val === 'id-ID-ArdiNeural' ||
+    val === 'id-ID-GadisNeural' ||
+    val === 'ronny_paslan' ||
+    val === 'duo'
+  ) {
     return val;
   }
   return 'duo';
@@ -103,6 +108,7 @@ function normalizeVoice(val: unknown): PresenterVoice {
 function defaultNameForVoice(voice: PresenterVoice): string {
   if (voice === 'id-ID-ArdiNeural') return 'Ardi';
   if (voice === 'id-ID-GadisNeural') return 'Gadis';
+  if (voice === 'ronny_paslan') return 'Ronny Paslan';
   return 'Gadis & Ardi';
 }
 

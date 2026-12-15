@@ -23,8 +23,8 @@
         },
         "presenterVoice": {
           "type": "string",
-          "enum": ["id-ID-GadisNeural", "id-ID-ArdiNeural", "duo"],
-          "description": "Selected Indonesian AI neural voice mode (Gadis, Ardi, or alternating Duo)."
+          "enum": ["id-ID-GadisNeural", "id-ID-ArdiNeural", "ronny_paslan", "duo"],
+          "description": "Selected Indonesian presenter voice mode (Gadis, Ardi, Ronny Paslan, or alternating Duo)."
         },
         "presenterName": {
           "type": "string",
