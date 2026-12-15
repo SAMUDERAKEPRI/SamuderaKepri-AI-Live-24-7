@@ -90,16 +90,16 @@ export const PRESENTER_PROFILES: Record<SinglePresenterVoice, PresenterProfile> 
     name: 'Ronny Paslan',
     label: 'Ronny Paslan (Pimpinan Umum & Redaktur Eksekutif)',
     role: 'Anchor Utama · Pimpinan Redaksi',
-    portraitUrl: '/src/assets/images/presenter_ardi_1797150334516.webp',
-    fallbackPortraitUrl: '/src/assets/images/presenter_ardi_1797150334516.webp',
+    portraitUrl: '/src/assets/images/presenter_ronny_paslan.webp',
+    fallbackPortraitUrl: '/src/assets/images/presenter_ronny_paslan.jpg',
   },
   'ronny_paslan': {
     id: 'ronny_paslan',
     name: 'Ronny Paslan',
     label: 'Ronny Paslan (Pimpinan Umum & Redaktur Eksekutif)',
     role: 'Anchor Utama · Pimpinan Redaksi',
-    portraitUrl: '/src/assets/images/presenter_ardi_1797150334516.webp',
-    fallbackPortraitUrl: '/src/assets/images/presenter_ardi_1797150334516.webp',
+    portraitUrl: '/src/assets/images/presenter_ronny_paslan.webp',
+    fallbackPortraitUrl: '/src/assets/images/presenter_ronny_paslan.jpg',
   },
 };
 
