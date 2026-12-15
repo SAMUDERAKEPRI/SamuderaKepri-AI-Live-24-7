@@ -15,6 +15,7 @@ import {
   BroadcastSettings,
   DEFAULT_BROADCAST_SETTINGS,
   PlaylistItem,
+  PRESENTER_PROFILES,
   resolveActivePresenter,
   resolvePresenterAudioUrl,
   STUDIO_FALLBACK_BACKDROPS,

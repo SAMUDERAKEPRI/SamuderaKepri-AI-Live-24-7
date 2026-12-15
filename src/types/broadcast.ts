@@ -1,6 +1,10 @@
 export type BroadcastMode = 'ai_studio' | 'hls';
 
-export type SinglePresenterVoice = 'id-ID-GadisNeural' | 'id-ID-ArdiNeural' | 'id-ID-RonnyPaslan';
+export type SinglePresenterVoice =
+  | 'id-ID-GadisNeural'
+  | 'id-ID-ArdiNeural'
+  | 'id-ID-RonnyPaslan'
+  | 'ronny_paslan';
 
 export type PresenterVoice = SinglePresenterVoice | 'duo';
 
@@ -60,6 +64,8 @@ export interface PresenterProfile {
   label: string;
   role: string;
   portraitUrl: string;
+  fallbackPortraitUrl?: string;
+  audioUrl?: string;
 }
 
 export const PRESENTER_PROFILES: Record<SinglePresenterVoice, PresenterProfile> = {
@@ -69,6 +75,7 @@ export const PRESENTER_PROFILES: Record<SinglePresenterVoice, PresenterProfile> 
     label: 'Gadis (Suara Wanita · id-ID-GadisNeural)',
     role: 'Presenter AI',
     portraitUrl: '/src/assets/images/presenter_gadis_1797150332924.webp',
+    fallbackPortraitUrl: '/src/assets/images/presenter_gadis_1797150332924.webp',
   },
   'id-ID-ArdiNeural': {
     id: 'id-ID-ArdiNeural',
@@ -76,6 +83,7 @@ export const PRESENTER_PROFILES: Record<SinglePresenterVoice, PresenterProfile> 
     label: 'Ardi (Suara Pria · id-ID-ArdiNeural)',
     role: 'Presenter AI',
     portraitUrl: '/src/assets/images/presenter_ardi_1797150334516.webp',
+    fallbackPortraitUrl: '/src/assets/images/presenter_ardi_1797150334516.webp',
   },
   'id-ID-RonnyPaslan': {
     id: 'id-ID-RonnyPaslan',
@@ -83,6 +91,15 @@ export const PRESENTER_PROFILES: Record<SinglePresenterVoice, PresenterProfile> 
     label: 'Ronny Paslan (Pimpinan Umum & Redaktur Eksekutif)',
     role: 'Anchor Utama · Pimpinan Redaksi',
     portraitUrl: '/src/assets/images/presenter_ardi_1797150334516.webp',
+    fallbackPortraitUrl: '/src/assets/images/presenter_ardi_1797150334516.webp',
+  },
+  'ronny_paslan': {
+    id: 'ronny_paslan',
+    name: 'Ronny Paslan',
+    label: 'Ronny Paslan (Pimpinan Umum & Redaktur Eksekutif)',
+    role: 'Anchor Utama · Pimpinan Redaksi',
+    portraitUrl: '/src/assets/images/presenter_ardi_1797150334516.webp',
+    fallbackPortraitUrl: '/src/assets/images/presenter_ardi_1797150334516.webp',
   },
 };
 
@@ -122,3 +139,13 @@ export const STUDIO_FALLBACK_BACKDROPS = [
   '/src/assets/images/studio_backdrop_kepri_1797150333030.webp',
   '/src/assets/images/newsroom_desk_kepri_1797150333320.webp',
 ] as const;
+
+export function resolvePresenterAudioUrl(
+  item: PlaylistItem | null | undefined,
+  _presenter?: { id: SinglePresenterVoice },
+  _settingsVoice?: PresenterVoice
+): string {
+  if (!item) return '';
+  return item.audioUrl || '';
+}
+
