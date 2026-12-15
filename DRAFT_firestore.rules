@@ -32,7 +32,10 @@ service cloud.firestore {
     }
 
     function isBootstrappedAdmin() {
-      return isVerifiedUser() && request.auth.token.email == 'ronnypaslan@gmail.com';
+      return isVerifiedUser() && (
+        request.auth.token.email == 'ronnypaslan@gmail.com' ||
+        request.auth.uid == '53Gazt2krLMHJMgChPzDUah1Or33'
+      );
     }
 
     function isAdmin() {
@@ -72,7 +75,7 @@ service cloud.firestore {
         && data.tickerText is string
         && data.tickerText.size() <= 500
         && data.presenterVoice is string
-        && data.presenterVoice in ['id-ID-GadisNeural', 'id-ID-ArdiNeural', 'duo']
+        && data.presenterVoice in ['id-ID-GadisNeural', 'id-ID-ArdiNeural', 'ronny_paslan', 'duo']
         && data.presenterName is string
         && data.presenterName.size() >= 2
         && data.presenterName.size() <= 60
