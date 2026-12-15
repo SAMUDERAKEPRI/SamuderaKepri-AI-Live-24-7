@@ -135,10 +135,13 @@ export function resolvePresenterAudioUrl(
   activePresenter: PresenterProfile,
   settingsVoice: PresenterVoice
 ): string {
-  if (settingsVoice === 'ronny_paslan' || activePresenter.id === 'ronny_paslan') {
-    return PRESENTER_PROFILES.ronny_paslan.audioUrl || item?.audioUrl || '';
+  if (item?.audioUrl) {
+    return item.audioUrl;
   }
-  return item?.audioUrl || '';
+  if (settingsVoice === 'ronny_paslan' || activePresenter.id === 'ronny_paslan') {
+    return PRESENTER_PROFILES.ronny_paslan.audioUrl || '';
+  }
+  return '';
 }
 
 export const STUDIO_FALLBACK_BACKDROPS = [

@@ -331,26 +331,30 @@ async def main() -> None:
             )
 
         ronny_audio_path = OUTPUT_DIR / RONNY_AUDIO_FILENAME
-        if segment_voice == "ronny_paslan" and ronny_audio_path.exists():
-            audio_filename = RONNY_AUDIO_FILENAME
-            active_filenames.add(audio_filename)
-            print(f"[INFO] ({index}/8) Using authentic voice ({presenter_name}): {audio_filename}")
-        else:
-            tts_voice = "id-ID-ArdiNeural" if segment_voice == "ronny_paslan" else segment_voice
-            audio_filename = f"news_{post_id}.mp3"
-            audio_path = OUTPUT_DIR / audio_filename
-            active_filenames.add(audio_filename)
+        tts_voice = "id-ID-ArdiNeural" if segment_voice == "ronny_paslan" else segment_voice
+        audio_filename = f"news_{post_id}.mp3"
+        audio_path = OUTPUT_DIR / audio_filename
 
-            print(f"[INFO] ({index}/8) Generating TTS ({presenter_name} / {tts_voice}): {audio_filename}")
-            for attempt in range(3):
-                try:
-                    await synthesize_audio(script, tts_voice, audio_path)
-                    break
-                except Exception as exc:
-                    if attempt == 2:
+        print(f"[INFO] ({index}/8) Generating TTS ({presenter_name} / {tts_voice}): {audio_filename}")
+        tts_success = False
+        for attempt in range(3):
+            try:
+                await synthesize_audio(script, tts_voice, audio_path)
+                tts_success = True
+                break
+            except Exception as exc:
+                if attempt == 2:
+                    if segment_voice == "ronny_paslan" and ronny_audio_path.exists():
+                        print(f"[WARN] TTS failed for {audio_filename}, falling back to {RONNY_AUDIO_FILENAME}: {exc}")
+                        audio_filename = RONNY_AUDIO_FILENAME
+                    else:
                         raise
+                else:
                     print(f"[WARN] edge-tts retry {attempt + 1} for {audio_filename}: {exc}")
                     await asyncio.sleep(2)
+
+        if tts_success or audio_filename == RONNY_AUDIO_FILENAME:
+            active_filenames.add(audio_filename)
 
         if gemini_api_key:
             time.sleep(0.5)

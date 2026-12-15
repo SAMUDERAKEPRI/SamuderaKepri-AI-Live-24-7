@@ -457,6 +457,16 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
           timerRef.current = window.setTimeout(() => goNext(), 450);
         };
         const handleError = () => {
+          const ronnyFallback = PRESENTER_PROFILES.ronny_paslan.audioUrl;
+          if (
+            (settings.presenterVoice === 'ronny_paslan' || activePresenter.id === 'ronny_paslan') &&
+            ronnyFallback &&
+            !audio.src.endsWith(ronnyFallback)
+          ) {
+            audio.src = ronnyFallback;
+            audio.play().catch(() => speakWithWebSpeech(activeItem.script));
+            return;
+          }
           speakWithWebSpeech(activeItem.script);
         };
 
