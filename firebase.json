@@ -16,7 +16,7 @@
         "headers": [
           {
             "key": "Content-Security-Policy",
-            "value": "frame-ancestors 'self' https://samuderakepri.net https://*.samuderakepri.net"
+            "value": "frame-ancestors 'self' https://samuderakepri.net https://*.samuderakepri.net https://hub-samuderakepri.web.app https://*.samuderakepri.co.id"
           }
         ]
       },
