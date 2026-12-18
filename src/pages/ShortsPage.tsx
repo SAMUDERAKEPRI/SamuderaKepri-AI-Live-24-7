@@ -222,11 +222,12 @@ export function ShortsPage({ onNavigatePlayer, onNavigateAdmin }: ShortsPageProp
     if (imgFallbackIdx !== null) {
       return STUDIO_FALLBACK_BACKDROPS[imgFallbackIdx % STUDIO_FALLBACK_BACKDROPS.length];
     }
-    if (activeItem?.imageUrl) {
-      return activeItem.imageUrl;
+    const newsPhoto = activeItem?.localImageUrl || activeItem?.imageUrl;
+    if (newsPhoto) {
+      return newsPhoto;
     }
     return STUDIO_FALLBACK_BACKDROPS[currentIndex % STUDIO_FALLBACK_BACKDROPS.length];
-  }, [activeItem?.imageUrl, currentIndex, imgFallbackIdx]);
+  }, [activeItem?.imageUrl, activeItem?.localImageUrl, currentIndex, imgFallbackIdx]);
 
   const narrationExcerpt = useMemo(() => {
     if (!activeItem) return 'Menyiapkan berita terkini dari Kepulauan Riau...';

@@ -534,11 +534,12 @@ export function PlayerPage({ onNavigateAdmin }: PlayerPageProps) {
     if (imgFallbackIdx !== null) {
       return STUDIO_FALLBACK_BACKDROPS[imgFallbackIdx % STUDIO_FALLBACK_BACKDROPS.length];
     }
-    if (activeItem?.imageUrl) {
-      return activeItem.imageUrl;
+    const newsPhoto = activeItem?.localImageUrl || activeItem?.imageUrl;
+    if (newsPhoto) {
+      return newsPhoto;
     }
     return STUDIO_FALLBACK_BACKDROPS[currentIndex % STUDIO_FALLBACK_BACKDROPS.length];
-  }, [activeItem?.imageUrl, currentIndex, imgFallbackIdx]);
+  }, [activeItem?.imageUrl, activeItem?.localImageUrl, currentIndex, imgFallbackIdx]);
 
   const tickerSegments = useMemo(() => {
     const items: string[] = [];

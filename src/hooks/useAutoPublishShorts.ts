@@ -282,6 +282,7 @@ export function useAutoPublishShorts({
             presenterPortraitUrl: segPresenter.portraitUrl,
             fallbackPortraitUrl: segPresenter.fallbackPortraitUrl,
             backgroundImageUrl: item.imageUrl,
+            localBackgroundImageUrl: item.localImageUrl,
             fallbackBackdropUrl:
               STUDIO_FALLBACK_BACKDROPS[i % STUDIO_FALLBACK_BACKDROPS.length],
             ttsAudioUrl: item.audioUrl,

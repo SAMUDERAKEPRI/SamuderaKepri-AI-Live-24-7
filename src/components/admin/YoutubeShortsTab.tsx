@@ -370,6 +370,7 @@ export function YoutubeShortsTab({
         presenterPortraitUrl: activePresenter.portraitUrl,
         fallbackPortraitUrl: activePresenter.fallbackPortraitUrl,
         backgroundImageUrl: selectedItem.imageUrl,
+        localBackgroundImageUrl: selectedItem.localImageUrl,
         fallbackBackdropUrl: STUDIO_FALLBACK_BACKDROPS[selectedIndex % STUDIO_FALLBACK_BACKDROPS.length],
         backgroundVideoFile: customVisualKind === 'video' ? customVisualFile : null,
         backgroundImageFile: customVisualKind === 'image' ? customVisualFile : null,
@@ -1211,11 +1212,23 @@ export function YoutubeShortsTab({
                       )}
                     </div>
 
-                    <p className="text-[11px] text-slate-300 leading-relaxed truncate">
-                      {customVisualFile
-                        ? `File kustom (${customVisualKind === 'video' ? 'Video' : 'Foto'}): ${customVisualFile.name}`
-                        : `Otomatis: Foto utama berita (${selectedItem.category})`}
-                    </p>
+                    <div className="flex items-center gap-2.5">
+                      {!customVisualFile && (selectedItem.localImageUrl || selectedItem.imageUrl) && (
+                        <img
+                          src={selectedItem.localImageUrl || selectedItem.imageUrl}
+                          alt={selectedItem.title}
+                          referrerPolicy="no-referrer"
+                          className="w-14 h-10 rounded object-cover border border-white/15 shrink-0 bg-slate-900"
+                        />
+                      )}
+                      <p className="text-[11px] text-slate-300 leading-relaxed truncate">
+                        {customVisualFile
+                          ? `File kustom (${customVisualKind === 'video' ? 'Video' : 'Foto'}): ${customVisualFile.name}`
+                          : selectedItem.localImageUrl || selectedItem.imageUrl
+                          ? `Otomatis: Foto berita (${selectedItem.category})`
+                          : `Studio cadangan (${selectedItem.category})`}
+                      </p>
+                    </div>
 
                     <input
                       ref={customVisualInputRef}
@@ -1395,9 +1408,28 @@ export function YoutubeShortsTab({
                           <span className="text-xs font-bold text-white">
                             Pratinjau Video Final Shorts
                           </span>
-                          <span className="px-2 py-0.5 text-[11px] font-bold rounded border border-emerald-500/40 bg-emerald-500/15 text-emerald-300">
-                            ✅ Tema + Suara Menyatu
-                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="px-2 py-0.5 text-[11px] font-bold rounded border border-emerald-500/40 bg-emerald-500/15 text-emerald-300">
+                              ✅ Tema + Suara Menyatu
+                            </span>
+                            {renderedMeta && (
+                              <span
+                                className={`px-2 py-0.5 text-[11px] font-semibold rounded border ${
+                                  renderedMeta.usedVisualSource === 'news_photo'
+                                    ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
+                                    : renderedMeta.usedVisualSource === 'studio_fallback'
+                                    ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+                                    : 'border-violet-500/40 bg-violet-500/15 text-violet-300'
+                                }`}
+                              >
+                                {renderedMeta.usedVisualSource === 'news_photo'
+                                  ? '📷 Foto Berita Asli'
+                                  : renderedMeta.usedVisualSource === 'studio_fallback'
+                                  ? '🖼️ Studio Cadangan'
+                                  : '🎬 Visual Kustom'}
+                              </span>
+                            )}
+                          </div>
                         </div>
 
                         <p className="text-[11px] text-slate-300 leading-relaxed">

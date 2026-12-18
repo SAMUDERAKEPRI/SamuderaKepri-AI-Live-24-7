@@ -19,6 +19,7 @@ export interface RenderShortsVideoOptions {
   presenterPortraitUrl: string;
   fallbackPortraitUrl?: string;
   backgroundImageUrl: string;
+  localBackgroundImageUrl?: string;
   fallbackBackdropUrl?: string;
   backgroundVideoFile?: File | null;
   backgroundImageFile?: File | null;
@@ -102,13 +103,16 @@ async function loadSafeCorsImage(url: string): Promise<{
 
   // External URLs must pass CORS fetch cleanly so HTMLCanvasElement never gets tainted
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 7000);
+  const timer = window.setTimeout(() => controller.abort(), 8000);
   try {
     const res = await fetch(url, { mode: 'cors', signal: controller.signal });
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
     }
     const blob = await res.blob();
+    if (!blob.type.startsWith('image/')) {
+      throw new Error(`Bukan respons gambar valid (${blob.type || 'unknown'})`);
+    }
     const objUrl = URL.createObjectURL(blob);
     try {
       const image = await loadImageFromUrl(objUrl);
@@ -120,6 +124,54 @@ async function loadSafeCorsImage(url: string): Promise<{
   } finally {
     window.clearTimeout(timer);
   }
+}
+
+function normalizeExternalImageUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('/') || trimmed.startsWith('blob:') || trimmed.startsWith('data:')) {
+    return trimmed;
+  }
+  try {
+    return new URL(trimmed).toString();
+  } catch {
+    return encodeURI(trimmed);
+  }
+}
+
+async function loadNewsBackgroundWithCors(
+  localUrl: string | undefined,
+  externalUrl: string
+): Promise<{
+  image: HTMLImageElement;
+  objectUrlToRevoke: string | null;
+}> {
+  const candidates: string[] = [];
+  if (localUrl && localUrl.trim()) {
+    candidates.push(localUrl.trim());
+  }
+
+  const normalized = normalizeExternalImageUrl(externalUrl);
+  if (normalized) {
+    candidates.push(normalized);
+    if (normalized.startsWith('http://') || normalized.startsWith('https://')) {
+      const encoded = encodeURIComponent(normalized);
+      // Cloudflare-backed wsrv.nl serves Access-Control-Allow-Origin: * for WordPress news images
+      candidates.push(`https://wsrv.nl/?url=${encoded}&w=1080&we`);
+      candidates.push(`https://wsrv.nl/?url=${encoded}&output=jpg`);
+    }
+  }
+
+  let lastErr: unknown = new Error('Tidak ada URL foto berita yang tersedia.');
+  for (const candidate of candidates) {
+    try {
+      return await loadSafeCorsImage(candidate);
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+
+  throw lastErr instanceof Error ? lastErr : new Error('Gagal memuat foto berita.');
 }
 
 function loadBackgroundVideoElement(file: File): Promise<{
@@ -381,7 +433,10 @@ export async function renderShortsVideo(
       usedVisualSource = 'custom_image';
     } else {
       try {
-        const newsImg = await loadSafeCorsImage(options.backgroundImageUrl);
+        const newsImg = await loadNewsBackgroundWithCors(
+          options.localBackgroundImageUrl,
+          options.backgroundImageUrl
+        );
         bgImage = newsImg.image;
         if (newsImg.objectUrlToRevoke) urlsToRevoke.push(newsImg.objectUrlToRevoke);
         usedVisualSource = 'news_photo';

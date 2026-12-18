@@ -23,6 +23,7 @@ export interface PlaylistItem {
   voice?: SinglePresenterVoice | string;
   presenterName?: string;
   imageUrl: string;
+  localImageUrl?: string;
   audioUrl: string;
   link: string;
   publishedAt: string;

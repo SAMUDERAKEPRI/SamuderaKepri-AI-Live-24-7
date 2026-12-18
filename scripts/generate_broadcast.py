@@ -274,6 +274,42 @@ def extract_image_url(post: dict[str, Any]) -> str:
     return ""
 
 
+def download_news_image(image_url: str, post_id: int) -> tuple[str, str]:
+    """Download the featured news photo to public/broadcast/ for CORS-free same-origin rendering."""
+    if not image_url:
+        return "", ""
+
+    ext = ".webp"
+    lower_url = image_url.lower().split("?", 1)[0]
+    for candidate_ext in (".webp", ".jpg", ".jpeg", ".png"):
+        if lower_url.endswith(candidate_ext):
+            ext = candidate_ext
+            break
+
+    try:
+        res = requests.get(
+            image_url,
+            headers={"User-Agent": "SamuderaKepri-AILive-Bot/1.0 (+https://samuderakepri.net)"},
+            timeout=15,
+        )
+        res.raise_for_status()
+        content_type = res.headers.get("Content-Type", "").lower()
+        if "jpeg" in content_type or "jpg" in content_type:
+            ext = ".jpg"
+        elif "png" in content_type:
+            ext = ".png"
+        elif "webp" in content_type:
+            ext = ".webp"
+
+        filename = f"img_{post_id}{ext}"
+        out_path = OUTPUT_DIR / filename
+        out_path.write_bytes(res.content)
+        return f"/broadcast/{filename}", filename
+    except Exception as exc:
+        print(f"[WARN] Could not cache news image locally for {post_id}: {exc}")
+        return "", ""
+
+
 async def synthesize_audio(text: str, voice: str, out_path: Path) -> None:
     communicate = edge_tts.Communicate(text=text, voice=voice, rate="+4%")
     await communicate.save(str(out_path))
@@ -348,6 +384,10 @@ async def main() -> None:
         if gemini_api_key:
             time.sleep(0.5)
 
+        local_image_url, image_filename = download_news_image(image_url, post_id)
+        if image_filename:
+            active_filenames.add(image_filename)
+
         playlist_items.append(
             {
                 "id": post_id,
@@ -357,17 +397,19 @@ async def main() -> None:
                 "voice": segment_voice,
                 "presenterName": presenter_name,
                 "imageUrl": image_url,
+                "localImageUrl": local_image_url,
                 "audioUrl": f"/broadcast/{audio_filename}",
                 "link": link,
                 "publishedAt": published_at,
             }
         )
 
-    # Remove stale MP3 files so repository stays lightweight
-    for existing_mp3 in OUTPUT_DIR.glob("news_*.mp3"):
-        if existing_mp3.name not in active_filenames:
-            print(f"[INFO] Removing stale audio: {existing_mp3.name}")
-            existing_mp3.unlink(missing_ok=True)
+    # Remove stale MP3 and image files so repository stays lightweight
+    for pattern in ("news_*.mp3", "img_*"):
+        for existing_asset in OUTPUT_DIR.glob(pattern):
+            if existing_asset.name not in active_filenames:
+                print(f"[INFO] Removing stale asset: {existing_asset.name}")
+                existing_asset.unlink(missing_ok=True)
 
     payload = {
         "generatedAt": datetime.now(timezone.utc).isoformat(),
