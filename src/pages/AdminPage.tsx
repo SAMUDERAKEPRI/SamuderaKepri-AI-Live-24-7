@@ -27,13 +27,17 @@ import {
   BOOTSTRAPPED_ADMIN_EMAIL,
   checkIsAdmin,
   fetchBroadcastSettingsOnce,
-  fetchYouTubeShortsSettingsOnce,
   fetchYouTubeUploadsMap,
   googleProvider,
   saveBroadcastSettings,
+  saveYouTubeShortsSettings,
+  subscribeYouTubeDailyQuota,
+  subscribeYouTubeShortsSettings,
   validateBroadcastSettingsInput,
 } from '../lib/firebase';
+import { getTodayWibDateKey } from '../lib/shortsMetadata';
 import { loadStaticPlaylist } from '../lib/wordpress';
+import { useAutoPublishShorts } from '../hooks/useAutoPublishShorts';
 import {
   BROADCAST_LIMITS,
   BroadcastMode,
@@ -47,6 +51,7 @@ import {
 import {
   DEFAULT_YOUTUBE_SHORTS_SETTINGS,
   ShortsUploadStatus,
+  YouTubeDailyQuotaRecord,
   YouTubeShortsSettings,
   YouTubeUploadRecord,
 } from '../types/shorts';
@@ -102,6 +107,16 @@ export function AdminPage({ onNavigatePlayer, onNavigateShorts }: AdminPageProps
     DEFAULT_YOUTUBE_SHORTS_SETTINGS
   );
   const [uploadsMap, setUploadsMap] = useState<Record<string, YouTubeUploadRecord>>({});
+  const todayWibKey = getTodayWibDateKey();
+  const [dailyQuota, setDailyQuota] = useState<YouTubeDailyQuotaRecord>({
+    dateWib: todayWibKey,
+    count: 0,
+    autoCount: 0,
+    manualCount: 0,
+    lastVideoId: '',
+    lastNewsId: '',
+  });
+  const [savingAutoPilot, setSavingAutoPilot] = useState(false);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
@@ -125,13 +140,11 @@ export function AdminPage({ onNavigatePlayer, onNavigateShorts }: AdminPageProps
     async function loadAdminData() {
       setLoadingSettings(true);
       try {
-        const [currentSettings, currentPlaylist, currentShortsSettings, currentUploads] =
-          await Promise.all([
-            fetchBroadcastSettingsOnce(),
-            loadStaticPlaylist(),
-            fetchYouTubeShortsSettingsOnce(),
-            fetchYouTubeUploadsMap(),
-          ]);
+        const [currentSettings, currentPlaylist, currentUploads] = await Promise.all([
+          fetchBroadcastSettingsOnce(),
+          loadStaticPlaylist(),
+          fetchYouTubeUploadsMap(),
+        ]);
         if (cancelled) return;
         setMode(currentSettings.mode);
         setHlsUrl(currentSettings.hlsUrl);
@@ -140,7 +153,6 @@ export function AdminPage({ onNavigatePlayer, onNavigateShorts }: AdminPageProps
         setPresenterName(currentSettings.presenterName);
         setStudioTagline(currentSettings.studioTagline);
         setPlaylist(currentPlaylist);
-        setShortsSettings(currentShortsSettings);
         setUploadsMap(currentUploads);
       } catch (err) {
         if (!cancelled) {
@@ -158,10 +170,62 @@ export function AdminPage({ onNavigatePlayer, onNavigateShorts }: AdminPageProps
     }
 
     void loadAdminData();
+    const unsubShortsSettings = subscribeYouTubeShortsSettings((next) => {
+      if (!cancelled) setShortsSettings(next);
+    });
+    const unsubDailyQuota = subscribeYouTubeDailyQuota(todayWibKey, (nextQuota) => {
+      if (!cancelled) setDailyQuota(nextQuota);
+    });
+
     return () => {
       cancelled = true;
+      unsubShortsSettings();
+      unsubDailyQuota();
     };
-  }, [authReady, isAdminUser]);
+  }, [authReady, isAdminUser, todayWibKey]);
+
+  const handleUploadRecordSaved = (saved: YouTubeUploadRecord) => {
+    setUploadsMap((prev) => ({
+      ...prev,
+      [saved.newsId]: saved,
+    }));
+  };
+
+  const autoPipeline = useAutoPublishShorts({
+    user,
+    isAdminUser,
+    playlist,
+    shortsSettings,
+    uploadsMap,
+    dailyQuota,
+    presenterVoice,
+    presenterName,
+    studioTickerText: tickerText,
+    onUploadRecordSaved: handleUploadRecordSaved,
+    onPlaylistRefreshed: (fresh) => setPlaylist(fresh),
+  });
+
+  const handleUpdateAutoPilot = async (
+    patch: Partial<
+      Pick<
+        YouTubeShortsSettings,
+        'autoPublishEnabled' | 'autoPrivacyStatus' | 'maxAutoPerDay'
+      >
+    >
+  ) => {
+    if (!user) return;
+    const nextSettings: YouTubeShortsSettings = {
+      ...shortsSettings,
+      ...patch,
+    };
+    setShortsSettings(nextSettings);
+    setSavingAutoPilot(true);
+    try {
+      await saveYouTubeShortsSettings(nextSettings, user);
+    } finally {
+      setSavingAutoPilot(false);
+    }
+  };
 
   const handleGoogleSignIn = async () => {
     setAuthError('');
@@ -588,12 +652,14 @@ export function AdminPage({ onNavigatePlayer, onNavigateShorts }: AdminPageProps
                 playlist={playlist}
                 shortsSettings={shortsSettings}
                 uploadsMap={uploadsMap}
-                onUploadRecordSaved={(saved) =>
-                  setUploadsMap((prev) => ({
-                    ...prev,
-                    [saved.newsId]: saved,
-                  }))
-                }
+                dailyQuota={dailyQuota}
+                autoPipeline={autoPipeline}
+                savingAutoPilot={savingAutoPilot}
+                onUpdateAutoPilot={handleUpdateAutoPilot}
+                presenterVoice={presenterVoice}
+                presenterName={presenterName}
+                studioTickerText={tickerText}
+                onUploadRecordSaved={handleUploadRecordSaved}
                 onOpenSettingsTab={() => setActiveTab('shorts_settings')}
                 onNavigateShorts={onNavigateShorts}
               />

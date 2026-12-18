@@ -121,6 +121,19 @@
           "pattern": "^(|https://.+|http://.+)$",
           "description": "External backend relayer POST endpoint for YouTube uploads."
         },
+        "autoPublishEnabled": {
+          "type": "boolean",
+          "description": "Auto-Pilot ON/OFF toggle for automated render & upload of new news items."
+        },
+        "autoPrivacyStatus": {
+          "type": "string",
+          "enum": ["public", "unlisted"],
+          "description": "Default privacy status for Auto-Pilot uploads (public or unlisted)."
+        },
+        "maxAutoPerDay": {
+          "type": "integer",
+          "description": "Maximum automated Shorts uploads permitted per WIB day (1 to 6)."
+        },
         "updatedAt": {
           "type": "string",
           "format": "date-time",
@@ -148,6 +161,9 @@
         "defaultTags",
         "descriptionFooter",
         "uploadApiUrl",
+        "autoPublishEnabled",
+        "autoPrivacyStatus",
+        "maxAutoPerDay",
         "updatedAt",
         "updatedBy"
       ]
@@ -337,16 +353,78 @@
         }
       },
       "required": ["uid", "email", "role", "createdAt"]
+    },
+    "YouTubeDailyQuota": {
+      "title": "YouTubeDailyQuota",
+      "description": "Daily YouTube Shorts upload counter per WIB calendar date (YYYY-MM-DD).",
+      "type": "object",
+      "properties": {
+        "dateWib": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "WIB date key matching document ID (YYYY-MM-DD)."
+        },
+        "count": {
+          "type": "integer",
+          "description": "Total YouTube Shorts uploads completed on this WIB date."
+        },
+        "autoCount": {
+          "type": "integer",
+          "description": "Number of uploads completed via Auto-Pilot on this WIB date."
+        },
+        "manualCount": {
+          "type": "integer",
+          "description": "Number of uploads completed manually on this WIB date."
+        },
+        "lastVideoId": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Most recent uploaded YouTube video ID on this date."
+        },
+        "lastNewsId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Most recent uploaded news ID on this date."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest quota increment."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin session that recorded the upload."
+        }
+      },
+      "required": [
+        "dateWib",
+        "count",
+        "autoCount",
+        "manualCount",
+        "lastVideoId",
+        "lastNewsId",
+        "updatedAt",
+        "updatedBy"
+      ]
     }
   },
   "firestore": {
     "/settings/{settingId}": {
       "schema": { "$ref": "#/entities/BroadcastSettings" },
-      "description": "Settings documents: public settings/ailive for TV 16:9 broadcast, and admin-only settings/youtube_shorts for YouTube Shorts defaults."
+      "description": "Settings documents: public settings/ailive for TV 16:9 broadcast, and admin-only settings/youtube_shorts for YouTube Shorts defaults and Auto-Pilot state."
     },
     "/youtubeUploads/{newsId}": {
       "schema": { "$ref": "#/entities/YouTubeUploadRecord" },
       "description": "Admin-managed YouTube Shorts upload records and draft metadata keyed by WordPress newsId."
+    },
+    "/youtubeDailyQuotas/{dateWib}": {
+      "schema": { "$ref": "#/entities/YouTubeDailyQuota" },
+      "description": "Admin-only daily YouTube upload quota counter keyed by WIB calendar date (YYYY-MM-DD)."
     },
     "/admins/{adminId}": {
       "schema": { "$ref": "#/entities/AdminUser" },

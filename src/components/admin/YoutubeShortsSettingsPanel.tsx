@@ -15,6 +15,7 @@ import {
 } from '../../lib/firebase';
 import { BackendCheckResult, checkShortsBackendHealth } from '../../lib/shortsMetadata';
 import {
+  AutoPrivacyStatus,
   SHORTS_LIMITS,
   ShortsProcessingMode,
   YouTubePrivacyStatus,
@@ -101,6 +102,7 @@ export function YoutubeShortsSettingsPanel({
       playlistName: form.playlistName.trim(),
       playlistId: form.playlistId.trim(),
       dailyQuotaLimit: Math.trunc(Number(form.dailyQuotaLimit) || 5),
+      maxAutoPerDay: Math.trunc(Number(form.maxAutoPerDay) || 5),
       maxDurationSec: Math.trunc(Number(form.maxDurationSec) || 60),
       defaultHashtags: form.defaultHashtags.trim(),
       defaultTags: form.defaultTags.trim(),
@@ -206,6 +208,76 @@ export function YoutubeShortsSettingsPanel({
               <option value="manual_approval">Manual Approval (Admin klik kirim manual)</option>
               <option value="queue_ready">Queue Ready (Siap review otomatis di antrean)</option>
             </select>
+          </div>
+        </div>
+
+        {/* Auto-Pilot Mirror Controls */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 rounded-md border border-white/10 bg-[#0B0F17]">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold text-white">Auto-Pilot Shorts (ON/OFF)</p>
+              <p className="text-[11px] text-slate-400">Otomatis render &amp; kirim berita baru</p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={form.autoPublishEnabled}
+              onClick={() =>
+                setForm((prev) => ({ ...prev, autoPublishEnabled: !prev.autoPublishEnabled }))
+              }
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                form.autoPublishEnabled ? 'bg-emerald-500' : 'bg-slate-700'
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                  form.autoPublishEnabled ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
+          </div>
+
+          <div className="space-y-1">
+            <label htmlFor="settings-auto-privacy" className="block text-[11px] font-medium text-slate-300">
+              Privasi Auto-Publish
+            </label>
+            <select
+              id="settings-auto-privacy"
+              value={form.autoPrivacyStatus}
+              onChange={(e) =>
+                setForm((prev) => ({
+                  ...prev,
+                  autoPrivacyStatus: e.target.value as AutoPrivacyStatus,
+                }))
+              }
+              className="w-full px-2.5 py-1.5 text-xs bg-[#111827] border border-white/15 rounded text-white focus:outline-none focus:border-sky-400"
+            >
+              <option value="unlisted">Unlisted</option>
+              <option value="public">Public (Langsung Tayang)</option>
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <label htmlFor="settings-max-auto" className="block text-[11px] font-medium text-slate-300">
+              Maks. Auto-Publish / Hari (1–6)
+            </label>
+            <input
+              id="settings-max-auto"
+              type="number"
+              min={SHORTS_LIMITS.dailyQuotaMin}
+              max={SHORTS_LIMITS.dailyQuotaMax}
+              value={form.maxAutoPerDay}
+              onChange={(e) =>
+                setForm((prev) => ({
+                  ...prev,
+                  maxAutoPerDay: Math.min(
+                    SHORTS_LIMITS.dailyQuotaMax,
+                    Math.max(SHORTS_LIMITS.dailyQuotaMin, Number(e.target.value) || 1)
+                  ),
+                }))
+              }
+              className="w-full px-2.5 py-1.5 font-mono text-xs bg-[#111827] border border-white/15 rounded text-white tabular-nums focus:outline-none focus:border-sky-400"
+            />
           </div>
         </div>
 

@@ -104,6 +104,9 @@ service cloud.firestore {
           'defaultTags',
           'descriptionFooter',
           'uploadApiUrl',
+          'autoPublishEnabled',
+          'autoPrivacyStatus',
+          'maxAutoPerDay',
           'updatedAt',
           'updatedBy'
         ])
@@ -121,6 +124,9 @@ service cloud.firestore {
           'defaultTags',
           'descriptionFooter',
           'uploadApiUrl',
+          'autoPublishEnabled',
+          'autoPrivacyStatus',
+          'maxAutoPerDay',
           'updatedAt',
           'updatedBy'
         ])
@@ -153,6 +159,12 @@ service cloud.firestore {
         && data.uploadApiUrl is string
         && data.uploadApiUrl.size() <= 500
         && data.uploadApiUrl.matches('^(|https://.+|http://.+)$')
+        && data.autoPublishEnabled is bool
+        && data.autoPrivacyStatus is string
+        && data.autoPrivacyStatus in ['public', 'unlisted']
+        && data.maxAutoPerDay is int
+        && data.maxAutoPerDay >= 1
+        && data.maxAutoPerDay <= 6
         && data.updatedAt == request.time
         && data.updatedBy is string
         && data.updatedBy.size() >= 1
@@ -287,6 +299,52 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidYouTubeDailyQuota(data, docId) {
+      return data.keys().hasAll([
+          'dateWib',
+          'count',
+          'autoCount',
+          'manualCount',
+          'lastVideoId',
+          'lastNewsId',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'dateWib',
+          'count',
+          'autoCount',
+          'manualCount',
+          'lastVideoId',
+          'lastNewsId',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.dateWib is string
+        && data.dateWib.size() == 10
+        && data.dateWib.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.dateWib == docId
+        && data.count is int
+        && data.count >= 0
+        && data.count <= 20
+        && data.autoCount is int
+        && data.autoCount >= 0
+        && data.autoCount <= 20
+        && data.manualCount is int
+        && data.manualCount >= 0
+        && data.manualCount <= 20
+        && data.lastVideoId is string
+        && data.lastVideoId.size() <= 64
+        && data.lastNewsId is string
+        && data.lastNewsId.size() <= 128
+        && data.updatedAt == request.time
+        && data.updatedBy is string
+        && data.updatedBy.size() >= 1
+        && data.updatedBy.size() <= 128
+        && data.updatedBy.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.updatedBy == request.auth.uid;
+    }
+
     // --- Collection Rules ---
 
     // Broadcast settings:
@@ -340,6 +398,9 @@ service cloud.firestore {
               'defaultTags',
               'descriptionFooter',
               'uploadApiUrl',
+              'autoPublishEnabled',
+              'autoPrivacyStatus',
+              'maxAutoPerDay',
               'updatedAt',
               'updatedBy'
             ])
@@ -390,6 +451,32 @@ service cloud.firestore {
           'uploadedDayWib',
           'updatedAt',
           'uploadedBy'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // Daily YouTube quota tracker per WIB date (YYYY-MM-DD): admin-only.
+    match /youtubeDailyQuotas/{dateWib} {
+      allow get: if isValidId(dateWib) && isAdmin();
+      allow list: if false;
+
+      allow create: if isValidId(dateWib)
+        && isAdmin()
+        && isValidYouTubeDailyQuota(incoming(), dateWib);
+
+      allow update: if isValidId(dateWib)
+        && isAdmin()
+        && isValidYouTubeDailyQuota(incoming(), dateWib)
+        && incoming().dateWib == existing().dateWib
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'count',
+          'autoCount',
+          'manualCount',
+          'lastVideoId',
+          'lastNewsId',
+          'updatedAt',
+          'updatedBy'
         ]);
 
       allow delete: if false;

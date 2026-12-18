@@ -10,6 +10,7 @@ import {
   limit,
   onSnapshot,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   Unsubscribe,
@@ -24,9 +25,11 @@ import {
   PresenterVoice,
 } from '../types/broadcast';
 import {
+  AutoPrivacyStatus,
   DEFAULT_YOUTUBE_SHORTS_SETTINGS,
   SHORTS_LIMITS,
   ShortsUploadStatus,
+  YouTubeDailyQuotaRecord,
   YouTubePrivacyStatus,
   YouTubeShortsSettings,
   YouTubeUploadRecord,
@@ -272,12 +275,20 @@ export async function checkIsAdmin(user: User | null): Promise<boolean> {
 const SHORTS_SETTINGS_DOC_ID = 'youtube_shorts';
 const SHORTS_SETTINGS_PATH = `${SETTINGS_COLLECTION}/${SHORTS_SETTINGS_DOC_ID}`;
 const YOUTUBE_UPLOADS_COLLECTION = 'youtubeUploads';
+const YOUTUBE_DAILY_QUOTAS_COLLECTION = 'youtubeDailyQuotas';
 
 function normalizePrivacyStatus(val: unknown): YouTubePrivacyStatus {
   if (val === 'private' || val === 'public' || val === 'unlisted') {
     return val;
   }
   return DEFAULT_YOUTUBE_SHORTS_SETTINGS.defaultPrivacyStatus;
+}
+
+function normalizeAutoPrivacyStatus(val: unknown): AutoPrivacyStatus {
+  if (val === 'public' || val === 'unlisted') {
+    return val;
+  }
+  return DEFAULT_YOUTUBE_SHORTS_SETTINGS.autoPrivacyStatus;
 }
 
 function normalizeShortsSettings(raw: Record<string, unknown> | undefined): YouTubeShortsSettings {
@@ -287,6 +298,11 @@ function normalizeShortsSettings(raw: Record<string, unknown> | undefined): YouT
   const dailyQuotaLimit = Number.isInteger(rawQuota)
     ? Math.min(SHORTS_LIMITS.dailyQuotaMax, Math.max(SHORTS_LIMITS.dailyQuotaMin, rawQuota))
     : DEFAULT_YOUTUBE_SHORTS_SETTINGS.dailyQuotaLimit;
+
+  const rawMaxAuto = Number(raw.maxAutoPerDay);
+  const maxAutoPerDay = Number.isInteger(rawMaxAuto)
+    ? Math.min(SHORTS_LIMITS.dailyQuotaMax, Math.max(SHORTS_LIMITS.dailyQuotaMin, rawMaxAuto))
+    : DEFAULT_YOUTUBE_SHORTS_SETTINGS.maxAutoPerDay;
 
   const rawDuration = Number(raw.maxDurationSec);
   const maxDurationSec = Number.isInteger(rawDuration)
@@ -335,9 +351,41 @@ function normalizeShortsSettings(raw: Record<string, unknown> | undefined): YouT
       typeof raw.uploadApiUrl === 'string'
         ? raw.uploadApiUrl.slice(0, SHORTS_LIMITS.uploadApiUrlMaxLength)
         : DEFAULT_YOUTUBE_SHORTS_SETTINGS.uploadApiUrl,
+    autoPublishEnabled:
+      typeof raw.autoPublishEnabled === 'boolean'
+        ? raw.autoPublishEnabled
+        : DEFAULT_YOUTUBE_SHORTS_SETTINGS.autoPublishEnabled,
+    autoPrivacyStatus: normalizeAutoPrivacyStatus(raw.autoPrivacyStatus),
+    maxAutoPerDay,
     updatedAt: raw.updatedAt,
     updatedBy: typeof raw.updatedBy === 'string' ? raw.updatedBy : undefined,
   };
+}
+
+export function subscribeYouTubeShortsSettings(
+  onUpdate: (settings: YouTubeShortsSettings) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const ref = doc(db, SETTINGS_COLLECTION, SHORTS_SETTINGS_DOC_ID);
+  return onSnapshot(
+    ref,
+    (snapshot) => {
+      if (!snapshot.exists()) {
+        onUpdate({ ...DEFAULT_YOUTUBE_SHORTS_SETTINGS });
+        return;
+      }
+      onUpdate(normalizeShortsSettings(snapshot.data() as Record<string, unknown>));
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.GET, SHORTS_SETTINGS_PATH);
+      } catch (wrapped) {
+        if (onError && wrapped instanceof Error) {
+          onError(wrapped);
+        }
+      }
+    }
+  );
 }
 
 export async function fetchYouTubeShortsSettingsOnce(): Promise<YouTubeShortsSettings> {
@@ -371,6 +419,13 @@ export function validateYouTubeShortsSettingsInput(input: YouTubeShortsSettings)
     input.dailyQuotaLimit > SHORTS_LIMITS.dailyQuotaMax
   ) {
     return `Batas kuota harian harus bilangan bulat antara ${SHORTS_LIMITS.dailyQuotaMin} sampai ${SHORTS_LIMITS.dailyQuotaMax}.`;
+  }
+  if (
+    !Number.isInteger(input.maxAutoPerDay) ||
+    input.maxAutoPerDay < SHORTS_LIMITS.dailyQuotaMin ||
+    input.maxAutoPerDay > SHORTS_LIMITS.dailyQuotaMax
+  ) {
+    return `Batas Auto-Publish per hari harus bilangan bulat antara ${SHORTS_LIMITS.dailyQuotaMin} sampai ${SHORTS_LIMITS.dailyQuotaMax}.`;
   }
   if (
     !Number.isInteger(input.maxDurationSec) ||
@@ -423,6 +478,9 @@ export async function saveYouTubeShortsSettings(
       .trim()
       .slice(0, SHORTS_LIMITS.descriptionFooterMaxLength),
     uploadApiUrl: input.uploadApiUrl.trim().slice(0, SHORTS_LIMITS.uploadApiUrlMaxLength),
+    autoPublishEnabled: Boolean(input.autoPublishEnabled),
+    autoPrivacyStatus: normalizeAutoPrivacyStatus(input.autoPrivacyStatus),
+    maxAutoPerDay: Math.trunc(input.maxAutoPerDay),
     updatedAt: serverTimestamp(),
     updatedBy: user.uid,
   };
@@ -567,4 +625,148 @@ export async function saveYouTubeUploadRecord(
     handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
+
+export async function fetchYouTubeUploadById(
+  newsId: string
+): Promise<YouTubeUploadRecord | null> {
+  const cleanId = String(newsId).trim();
+  const path = `${YOUTUBE_UPLOADS_COLLECTION}/${cleanId}`;
+  try {
+    const snap = await getDoc(doc(db, YOUTUBE_UPLOADS_COLLECTION, cleanId));
+    if (!snap.exists()) return null;
+    return normalizeUploadRecord(snap.id, snap.data() as Record<string, unknown>);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+// --- Daily YouTube Quota Counter (youtubeDailyQuotas/{dateWib}) ---
+
+function defaultDailyQuota(dateWib: string): YouTubeDailyQuotaRecord {
+  return {
+    dateWib,
+    count: 0,
+    autoCount: 0,
+    manualCount: 0,
+    lastVideoId: '',
+    lastNewsId: '',
+  };
+}
+
+function normalizeDailyQuota(
+  dateWib: string,
+  raw: Record<string, unknown> | undefined
+): YouTubeDailyQuotaRecord {
+  if (!raw) return defaultDailyQuota(dateWib);
+  return {
+    dateWib: typeof raw.dateWib === 'string' ? raw.dateWib : dateWib,
+    count: Number.isInteger(Number(raw.count)) ? Math.max(0, Number(raw.count)) : 0,
+    autoCount: Number.isInteger(Number(raw.autoCount)) ? Math.max(0, Number(raw.autoCount)) : 0,
+    manualCount: Number.isInteger(Number(raw.manualCount)) ? Math.max(0, Number(raw.manualCount)) : 0,
+    lastVideoId: typeof raw.lastVideoId === 'string' ? raw.lastVideoId : '',
+    lastNewsId: typeof raw.lastNewsId === 'string' ? raw.lastNewsId : '',
+    updatedAt: raw.updatedAt,
+    updatedBy: typeof raw.updatedBy === 'string' ? raw.updatedBy : undefined,
+  };
+}
+
+export function subscribeYouTubeDailyQuota(
+  dateWib: string,
+  onUpdate: (quota: YouTubeDailyQuotaRecord) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const path = `${YOUTUBE_DAILY_QUOTAS_COLLECTION}/${dateWib}`;
+  const ref = doc(db, YOUTUBE_DAILY_QUOTAS_COLLECTION, dateWib);
+  return onSnapshot(
+    ref,
+    (snapshot) => {
+      if (!snapshot.exists()) {
+        onUpdate(defaultDailyQuota(dateWib));
+        return;
+      }
+      onUpdate(normalizeDailyQuota(dateWib, snapshot.data() as Record<string, unknown>));
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.GET, path);
+      } catch (wrapped) {
+        if (onError && wrapped instanceof Error) {
+          onError(wrapped);
+        }
+      }
+    }
+  );
+}
+
+export async function fetchYouTubeDailyQuotaOnce(
+  dateWib: string
+): Promise<YouTubeDailyQuotaRecord> {
+  const path = `${YOUTUBE_DAILY_QUOTAS_COLLECTION}/${dateWib}`;
+  const ref = doc(db, YOUTUBE_DAILY_QUOTAS_COLLECTION, dateWib);
+  try {
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return defaultDailyQuota(dateWib);
+    return normalizeDailyQuota(dateWib, snap.data() as Record<string, unknown>);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function incrementYouTubeDailyQuota(
+  params: {
+    dateWib: string;
+    isAuto: boolean;
+    youtubeVideoId: string;
+    newsId: string;
+  },
+  user: User
+): Promise<YouTubeDailyQuotaRecord> {
+  const cleanDate = params.dateWib.trim();
+  const path = `${YOUTUBE_DAILY_QUOTAS_COLLECTION}/${cleanDate}`;
+  const ref = doc(db, YOUTUBE_DAILY_QUOTAS_COLLECTION, cleanDate);
+
+  try {
+    const updated = await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      const prev = snap.exists()
+        ? normalizeDailyQuota(cleanDate, snap.data() as Record<string, unknown>)
+        : defaultDailyQuota(cleanDate);
+
+      const nextCount = Math.min(20, prev.count + 1);
+      const nextAutoCount = Math.min(20, prev.autoCount + (params.isAuto ? 1 : 0));
+      const nextManualCount = Math.min(20, prev.manualCount + (params.isAuto ? 0 : 1));
+
+      const payload = {
+        dateWib: cleanDate,
+        count: nextCount,
+        autoCount: nextAutoCount,
+        manualCount: nextManualCount,
+        lastVideoId: params.youtubeVideoId.trim().slice(0, 64),
+        lastNewsId: params.newsId.trim().slice(0, 128),
+        updatedAt: serverTimestamp(),
+        updatedBy: user.uid,
+      };
+
+      if (!snap.exists()) {
+        tx.set(ref, payload);
+      } else {
+        tx.update(ref, payload);
+      }
+
+      return {
+        dateWib: cleanDate,
+        count: nextCount,
+        autoCount: nextAutoCount,
+        manualCount: nextManualCount,
+        lastVideoId: payload.lastVideoId,
+        lastNewsId: payload.lastNewsId,
+      };
+    });
+
+    return updated;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
 

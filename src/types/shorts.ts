@@ -1,6 +1,7 @@
 export type ShortsProcessingMode = 'manual_approval' | 'queue_ready';
 
 export type YouTubePrivacyStatus = 'private' | 'unlisted' | 'public';
+export type AutoPrivacyStatus = 'public' | 'unlisted';
 
 export type ShortsUploadStatus =
   | 'Belum Siap'
@@ -24,6 +25,9 @@ export interface YouTubeShortsSettings {
   defaultTags: string;
   descriptionFooter: string;
   uploadApiUrl: string;
+  autoPublishEnabled: boolean;
+  autoPrivacyStatus: AutoPrivacyStatus;
+  maxAutoPerDay: number;
   updatedAt?: unknown;
   updatedBy?: string;
 }
@@ -64,7 +68,30 @@ export const DEFAULT_YOUTUBE_SHORTS_SETTINGS: YouTubeShortsSettings = {
   descriptionFooter:
     'Sumber Berita Resmi: PT Media Samudera Kepri\nPortal Berita: https://samuderakepri.co.id\nSiaran TV AI 24/7: https://samuderakepri.net',
   uploadApiUrl: 'https://api.samuderakepri.co.id/api/youtube/upload',
+  autoPublishEnabled: false,
+  autoPrivacyStatus: 'unlisted',
+  maxAutoPerDay: 5,
 };
+
+export interface YouTubeDailyQuotaRecord {
+  dateWib: string;
+  count: number;
+  autoCount: number;
+  manualCount: number;
+  lastVideoId: string;
+  lastNewsId: string;
+  updatedAt?: unknown;
+  updatedBy?: string;
+}
+
+export interface AutoPublishLogEntry {
+  id: string;
+  timestampLabel: string;
+  level: 'info' | 'processing' | 'success' | 'warning' | 'error';
+  message: string;
+  newsId?: string;
+  youtubeUrl?: string;
+}
 
 export interface YouTubeUploadRecord {
   newsId: string;

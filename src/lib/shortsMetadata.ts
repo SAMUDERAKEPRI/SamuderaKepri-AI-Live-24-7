@@ -106,16 +106,16 @@ export function generateShortsMetadata(
       : cleanTitle;
   const title = truncateAtWordBoundary(candidateTitle, SHORTS_LIMITS.titleMaxLength);
 
-  // Build 35-55s natural narration (~85-115 words)
+  // Build 30-45s natural narration (~75-95 words)
   const rawScript = cleanDateline(item.script || '');
   let narration = rawScript;
-  if (!narration || narration.split(/\s+/).length < 25) {
+  if (!narration || narration.split(/\s+/).length < 22) {
     narration = `Pemirsa SamuderaKepri TV, kabar terkini dari kanal ${item.category}. ${cleanTitle}. Simak informasi lengkapnya hanya di portal resmi samuderakepri.co.id. Tetap ikuti siaran berita Kepulauan Riau bersama kami.`;
   } else {
-    // Ensure concise Shorts pacing (max ~120 words / ~50 seconds)
+    // Ensure snappy 30-45s Shorts pacing (max ~95 words)
     const words = narration.split(/\s+/);
-    if (words.length > 120) {
-      narration = `${words.slice(0, 112).join(' ').replace(/[,;:\s]+$/, '')}. Simak selengkapnya di SamuderaKepri TV.`;
+    if (words.length > 95) {
+      narration = `${words.slice(0, 88).join(' ').replace(/[,;:\s]+$/, '')}. Simak selengkapnya di SamuderaKepri TV.`;
     }
   }
 
@@ -222,7 +222,8 @@ export function formatAspectRatioLabel(width: number, height: number): string {
 
 export async function inspectShortsVideoFile(
   file: File,
-  maxDurationSec: number
+  maxDurationSec: number,
+  knownDurationSec?: number
 ): Promise<VideoFileInspection> {
   const objectUrl = URL.createObjectURL(file);
 
@@ -231,27 +232,33 @@ export async function inspectShortsVideoFile(
     video.preload = 'metadata';
     video.muted = true;
 
+    let settled = false;
+
     const cleanup = () => {
+      video.onloadedmetadata = null;
+      video.ontimeupdate = null;
+      video.onseeked = null;
+      video.onerror = null;
       video.removeAttribute('src');
       video.load();
     };
 
-    const timeoutId = window.setTimeout(() => {
-      cleanup();
-      URL.revokeObjectURL(objectUrl);
-      reject(new Error('Gagal membaca metadata video (waktu habis). Pastikan format MP4/WebM valid.'));
-    }, 8000);
-
-    video.onloadedmetadata = () => {
+    const finalize = (width: number, height: number, rawDuration: number) => {
+      if (settled) return;
+      settled = true;
       window.clearTimeout(timeoutId);
-      const width = Number(video.videoWidth || 0);
-      const height = Number(video.videoHeight || 0);
-      const durationSec = Number.isFinite(video.duration) ? video.duration : 0;
       cleanup();
+
+      const resolvedDuration =
+        Number.isFinite(rawDuration) && rawDuration > 0
+          ? rawDuration
+          : typeof knownDurationSec === 'number' && Number.isFinite(knownDurationSec) && knownDurationSec > 0
+          ? knownDurationSec
+          : 0;
 
       const isLandscapeOrSquare = width <= 0 || height <= 0 || width >= height;
       const isVertical = width > 0 && height > width;
-      const isWithinDuration = durationSec > 0 && durationSec <= maxDurationSec;
+      const isWithinDuration = resolvedDuration > 0 && resolvedDuration <= maxDurationSec;
       const blockingReasons: string[] = [];
 
       if (isLandscapeOrSquare) {
@@ -259,11 +266,11 @@ export async function inspectShortsVideoFile(
           `Video terdeteksi Landscape (${width}x${height}) untuk TV 16:9. Khusus YouTube Shorts wajib Vertikal (9:16).`
         );
       }
-      if (durationSec <= 0) {
+      if (resolvedDuration <= 0) {
         blockingReasons.push('Durasi video tidak terbaca atau bernilai 0 detik.');
       } else if (!isWithinDuration) {
         blockingReasons.push(
-          `Durasi video (${durationSec.toFixed(1)} detik) melebihi batas maksimal ${maxDurationSec} detik di Pengaturan Shorts.`
+          `Durasi video (${resolvedDuration.toFixed(1)} detik) melebihi batas maksimal ${maxDurationSec} detik di Pengaturan Shorts.`
         );
       }
 
@@ -272,7 +279,7 @@ export async function inspectShortsVideoFile(
         objectUrl,
         width,
         height,
-        durationSec,
+        durationSec: resolvedDuration,
         sizeBytes: file.size,
         aspectRatioLabel: formatAspectRatioLabel(width, height),
         isVertical,
@@ -283,7 +290,53 @@ export async function inspectShortsVideoFile(
       });
     };
 
+    const timeoutId = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('Gagal membaca metadata video (waktu habis). Pastikan format MP4/WebM valid.'));
+    }, 9000);
+
+    video.onloadedmetadata = () => {
+      const width = Number(video.videoWidth || 0);
+      const height = Number(video.videoHeight || 0);
+      const dur = video.duration;
+
+      if (Number.isFinite(dur) && dur > 0) {
+        finalize(width, height, dur);
+        return;
+      }
+
+      if (typeof knownDurationSec === 'number' && Number.isFinite(knownDurationSec) && knownDurationSec > 0) {
+        finalize(width, height, knownDurationSec);
+        return;
+      }
+
+      // Chrome MediaRecorder WebM files often report duration === Infinity until seeked
+      const resolveAfterSeek = () => {
+        const probed = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+        finalize(width, height, probed);
+      };
+
+      video.ontimeupdate = () => {
+        video.ontimeupdate = null;
+        resolveAfterSeek();
+      };
+      video.onseeked = () => {
+        video.onseeked = null;
+        resolveAfterSeek();
+      };
+      try {
+        video.currentTime = 1e101;
+      } catch {
+        finalize(width, height, 0);
+      }
+    };
+
     video.onerror = () => {
+      if (settled) return;
+      settled = true;
       window.clearTimeout(timeoutId);
       cleanup();
       URL.revokeObjectURL(objectUrl);
