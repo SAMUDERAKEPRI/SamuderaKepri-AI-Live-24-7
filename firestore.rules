@@ -75,7 +75,7 @@ service cloud.firestore {
         && data.tickerText is string
         && data.tickerText.size() <= 500
         && data.presenterVoice is string
-        && data.presenterVoice in ['id-ID-GadisNeural', 'id-ID-ArdiNeural', 'ronny_paslan', 'duo']
+        && data.presenterVoice in ['id-ID-GadisNeural', 'id-ID-ArdiNeural', 'id-ID-RonnyPaslan', 'ronny_paslan', 'duo']
         && data.presenterName is string
         && data.presenterName.size() >= 2
         && data.presenterName.size() <= 60
@@ -87,6 +87,188 @@ service cloud.firestore {
         && data.updatedBy.size() <= 128
         && data.updatedBy.matches('^[a-zA-Z0-9_\\-]+$')
         && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidYouTubeShortsSettings(data) {
+      return data.keys().hasAll([
+          'enabled',
+          'processingMode',
+          'channelHandle',
+          'playlistName',
+          'playlistId',
+          'defaultPrivacyStatus',
+          'defaultContainsSyntheticMedia',
+          'dailyQuotaLimit',
+          'maxDurationSec',
+          'defaultHashtags',
+          'defaultTags',
+          'descriptionFooter',
+          'uploadApiUrl',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'enabled',
+          'processingMode',
+          'channelHandle',
+          'playlistName',
+          'playlistId',
+          'defaultPrivacyStatus',
+          'defaultContainsSyntheticMedia',
+          'dailyQuotaLimit',
+          'maxDurationSec',
+          'defaultHashtags',
+          'defaultTags',
+          'descriptionFooter',
+          'uploadApiUrl',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.enabled is bool
+        && data.processingMode is string
+        && data.processingMode in ['manual_approval', 'queue_ready']
+        && data.channelHandle is string
+        && data.channelHandle.size() >= 1
+        && data.channelHandle.size() <= 80
+        && data.playlistName is string
+        && data.playlistName.size() >= 1
+        && data.playlistName.size() <= 100
+        && data.playlistId is string
+        && data.playlistId.size() <= 120
+        && data.defaultPrivacyStatus is string
+        && data.defaultPrivacyStatus in ['private', 'unlisted', 'public']
+        && data.defaultContainsSyntheticMedia is bool
+        && data.dailyQuotaLimit is int
+        && data.dailyQuotaLimit >= 1
+        && data.dailyQuotaLimit <= 6
+        && data.maxDurationSec is int
+        && data.maxDurationSec >= 15
+        && data.maxDurationSec <= 180
+        && data.defaultHashtags is string
+        && data.defaultHashtags.size() <= 300
+        && data.defaultTags is string
+        && data.defaultTags.size() <= 500
+        && data.descriptionFooter is string
+        && data.descriptionFooter.size() <= 1000
+        && data.uploadApiUrl is string
+        && data.uploadApiUrl.size() <= 500
+        && data.uploadApiUrl.matches('^(|https://.+|http://.+)$')
+        && data.updatedAt == request.time
+        && data.updatedBy is string
+        && data.updatedBy.size() >= 1
+        && data.updatedBy.size() <= 128
+        && data.updatedBy.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidYouTubeUpload(data, docId) {
+      return data.keys().hasAll([
+          'newsId',
+          'newsTitle',
+          'title',
+          'narration',
+          'description',
+          'tags',
+          'hashtags',
+          'playlistName',
+          'playlistId',
+          'sourceUrl',
+          'privacyStatus',
+          'containsSyntheticMedia',
+          'status',
+          'aspectRatio',
+          'width',
+          'height',
+          'durationSec',
+          'youtubeVideoId',
+          'youtubeUrl',
+          'errorMessage',
+          'uploadedDayWib',
+          'uploadedAt',
+          'updatedAt',
+          'uploadedBy'
+        ])
+        && data.keys().hasOnly([
+          'newsId',
+          'newsTitle',
+          'title',
+          'narration',
+          'description',
+          'tags',
+          'hashtags',
+          'playlistName',
+          'playlistId',
+          'sourceUrl',
+          'privacyStatus',
+          'containsSyntheticMedia',
+          'status',
+          'aspectRatio',
+          'width',
+          'height',
+          'durationSec',
+          'youtubeVideoId',
+          'youtubeUrl',
+          'errorMessage',
+          'uploadedDayWib',
+          'uploadedAt',
+          'updatedAt',
+          'uploadedBy'
+        ])
+        && data.newsId is string
+        && data.newsId.size() >= 1
+        && data.newsId.size() <= 128
+        && data.newsId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.newsId == docId
+        && data.newsTitle is string
+        && data.newsTitle.size() <= 300
+        && data.title is string
+        && data.title.size() <= 100
+        && data.narration is string
+        && data.narration.size() <= 2000
+        && data.description is string
+        && data.description.size() <= 5000
+        && data.tags is string
+        && data.tags.size() <= 500
+        && data.hashtags is string
+        && data.hashtags.size() <= 300
+        && data.playlistName is string
+        && data.playlistName.size() <= 100
+        && data.playlistId is string
+        && data.playlistId.size() <= 120
+        && data.sourceUrl is string
+        && data.sourceUrl.size() <= 500
+        && data.sourceUrl.matches('^(|https://.+|http://.+)$')
+        && data.privacyStatus is string
+        && data.privacyStatus in ['private', 'unlisted', 'public']
+        && data.containsSyntheticMedia is bool
+        && data.status is string
+        && data.status in ['Belum Siap', 'Draft', 'Unlisted', 'Private', 'Sudah Tayang', 'Gagal']
+        && data.aspectRatio is string
+        && data.aspectRatio == '9:16'
+        && data.width is int
+        && data.width >= 0
+        && data.height is int
+        && data.height >= 0
+        && (data.youtubeVideoId == '' || (data.width > 0 && data.height > data.width))
+        && (data.durationSec is int || data.durationSec is float)
+        && data.durationSec >= 0
+        && data.durationSec <= 180
+        && data.youtubeVideoId is string
+        && data.youtubeVideoId.size() <= 64
+        && data.youtubeUrl is string
+        && data.youtubeUrl.size() <= 500
+        && data.youtubeUrl.matches('^(|https://.+|http://.+)$')
+        && data.errorMessage is string
+        && data.errorMessage.size() <= 500
+        && data.uploadedDayWib is string
+        && data.uploadedDayWib.size() <= 20
+        && data.uploadedAt is timestamp
+        && data.updatedAt is timestamp
+        && data.uploadedBy is string
+        && data.uploadedBy.size() >= 1
+        && data.uploadedBy.size() <= 128
+        && data.uploadedBy.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.uploadedBy == request.auth.uid;
     }
 
     function isValidAdminUser(data, adminId) {
@@ -107,30 +289,107 @@ service cloud.firestore {
 
     // --- Collection Rules ---
 
-    // Broadcast settings: public single-doc get for embedded player on samuderakepri.net;
-    // list disabled to prevent collection scraping; write restricted to verified admins.
+    // Broadcast settings:
+    // - settings/ailive: public single-doc get for embedded player; admin write.
+    // - settings/youtube_shorts: admin-only get & write.
+    // - list disabled to prevent collection scraping.
     match /settings/{settingId} {
-      allow get: if isValidId(settingId) && settingId == 'ailive';
+      allow get: if isValidId(settingId) && (
+        settingId == 'ailive' ||
+        (settingId == 'youtube_shorts' && isAdmin())
+      );
       allow list: if false;
 
       allow create: if isValidId(settingId)
-        && settingId == 'ailive'
         && isAdmin()
-        && isValidBroadcastSettings(incoming());
+        && (
+          (settingId == 'ailive' && isValidBroadcastSettings(incoming())) ||
+          (settingId == 'youtube_shorts' && isValidYouTubeShortsSettings(incoming()))
+        );
 
       allow update: if isValidId(settingId)
-        && settingId == 'ailive'
         && isAdmin()
-        && isValidBroadcastSettings(incoming())
+        && (
+          (
+            settingId == 'ailive'
+            && isValidBroadcastSettings(incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'mode',
+              'hlsUrl',
+              'tickerText',
+              'presenterVoice',
+              'presenterName',
+              'studioTagline',
+              'updatedAt',
+              'updatedBy'
+            ])
+          ) || (
+            settingId == 'youtube_shorts'
+            && isValidYouTubeShortsSettings(incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'enabled',
+              'processingMode',
+              'channelHandle',
+              'playlistName',
+              'playlistId',
+              'defaultPrivacyStatus',
+              'defaultContainsSyntheticMedia',
+              'dailyQuotaLimit',
+              'maxDurationSec',
+              'defaultHashtags',
+              'defaultTags',
+              'descriptionFooter',
+              'uploadApiUrl',
+              'updatedAt',
+              'updatedBy'
+            ])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // YouTube Shorts upload history & status per news item: admin-only.
+    match /youtubeUploads/{newsId} {
+      allow get: if isValidId(newsId) && isAdmin();
+      allow list: if isAdmin() && resource.data.aspectRatio == '9:16';
+
+      allow create: if isValidId(newsId)
+        && isAdmin()
+        && isValidYouTubeUpload(incoming(), newsId)
+        && incoming().uploadedAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(newsId)
+        && isAdmin()
+        && isValidYouTubeUpload(incoming(), newsId)
+        && incoming().newsId == existing().newsId
+        && incoming().uploadedAt == existing().uploadedAt
+        && incoming().updatedAt == request.time
+        && (existing().youtubeVideoId == '' || incoming().youtubeVideoId == existing().youtubeVideoId)
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'mode',
-          'hlsUrl',
-          'tickerText',
-          'presenterVoice',
-          'presenterName',
-          'studioTagline',
+          'newsTitle',
+          'title',
+          'narration',
+          'description',
+          'tags',
+          'hashtags',
+          'playlistName',
+          'playlistId',
+          'sourceUrl',
+          'privacyStatus',
+          'containsSyntheticMedia',
+          'status',
+          'aspectRatio',
+          'width',
+          'height',
+          'durationSec',
+          'youtubeVideoId',
+          'youtubeUrl',
+          'errorMessage',
+          'uploadedDayWib',
           'updatedAt',
-          'updatedBy'
+          'uploadedBy'
         ]);
 
       allow delete: if false;

@@ -2,14 +2,19 @@ import { useCallback, useEffect, useState } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AdminPage } from './pages/AdminPage';
 import { PlayerPage } from './pages/PlayerPage';
+import { ShortsPage } from './pages/ShortsPage';
 
-function resolveRoute(pathname: string): 'player' | 'admin' {
+type AppRoute = 'player' | 'admin' | 'shorts';
+
+function resolveRoute(pathname: string): AppRoute {
   const clean = pathname.replace(/\/+$/, '') || '/';
-  return clean === '/admin' ? 'admin' : 'player';
+  if (clean === '/admin') return 'admin';
+  if (clean === '/shorts') return 'shorts';
+  return 'player';
 }
 
 export default function App() {
-  const [route, setRoute] = useState<'player' | 'admin'>(() =>
+  const [route, setRoute] = useState<AppRoute>(() =>
     typeof window !== 'undefined' ? resolveRoute(window.location.pathname) : 'player'
   );
 
@@ -21,17 +26,25 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  const navigateTo = useCallback((path: '/' | '/admin') => {
+  const navigateTo = useCallback((path: '/' | '/admin' | '/shorts') => {
     if (window.location.pathname !== path) {
       window.history.pushState({}, '', path);
     }
-    setRoute(path === '/admin' ? 'admin' : 'player');
+    setRoute(resolveRoute(path));
   }, []);
 
   return (
     <ErrorBoundary>
       {route === 'admin' ? (
-        <AdminPage onNavigatePlayer={() => navigateTo('/')} />
+        <AdminPage
+          onNavigatePlayer={() => navigateTo('/')}
+          onNavigateShorts={() => navigateTo('/shorts')}
+        />
+      ) : route === 'shorts' ? (
+        <ShortsPage
+          onNavigatePlayer={() => navigateTo('/')}
+          onNavigateAdmin={() => navigateTo('/admin')}
+        />
       ) : (
         <PlayerPage onNavigateAdmin={() => navigateTo('/admin')} />
       )}

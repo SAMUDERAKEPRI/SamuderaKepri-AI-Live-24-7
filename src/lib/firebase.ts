@@ -1,14 +1,20 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, User } from 'firebase/auth';
 import {
+  collection,
   doc,
   getDoc,
   getDocFromServer,
+  getDocs,
   getFirestore,
+  limit,
   onSnapshot,
+  query,
   serverTimestamp,
   setDoc,
   Unsubscribe,
+  updateDoc,
+  where,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import {
@@ -17,6 +23,14 @@ import {
   DEFAULT_BROADCAST_SETTINGS,
   PresenterVoice,
 } from '../types/broadcast';
+import {
+  DEFAULT_YOUTUBE_SHORTS_SETTINGS,
+  SHORTS_LIMITS,
+  ShortsUploadStatus,
+  YouTubePrivacyStatus,
+  YouTubeShortsSettings,
+  YouTubeUploadRecord,
+} from '../types/shorts';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -252,3 +266,305 @@ export async function checkIsAdmin(user: User | null): Promise<boolean> {
     }
   }
 }
+
+// --- YouTube Shorts Settings (settings/youtube_shorts) ---
+
+const SHORTS_SETTINGS_DOC_ID = 'youtube_shorts';
+const SHORTS_SETTINGS_PATH = `${SETTINGS_COLLECTION}/${SHORTS_SETTINGS_DOC_ID}`;
+const YOUTUBE_UPLOADS_COLLECTION = 'youtubeUploads';
+
+function normalizePrivacyStatus(val: unknown): YouTubePrivacyStatus {
+  if (val === 'private' || val === 'public' || val === 'unlisted') {
+    return val;
+  }
+  return DEFAULT_YOUTUBE_SHORTS_SETTINGS.defaultPrivacyStatus;
+}
+
+function normalizeShortsSettings(raw: Record<string, unknown> | undefined): YouTubeShortsSettings {
+  if (!raw) return { ...DEFAULT_YOUTUBE_SHORTS_SETTINGS };
+
+  const rawQuota = Number(raw.dailyQuotaLimit);
+  const dailyQuotaLimit = Number.isInteger(rawQuota)
+    ? Math.min(SHORTS_LIMITS.dailyQuotaMax, Math.max(SHORTS_LIMITS.dailyQuotaMin, rawQuota))
+    : DEFAULT_YOUTUBE_SHORTS_SETTINGS.dailyQuotaLimit;
+
+  const rawDuration = Number(raw.maxDurationSec);
+  const maxDurationSec = Number.isInteger(rawDuration)
+    ? Math.min(
+        SHORTS_LIMITS.maxDurationMaxSec,
+        Math.max(SHORTS_LIMITS.maxDurationMinSec, rawDuration)
+      )
+    : DEFAULT_YOUTUBE_SHORTS_SETTINGS.maxDurationSec;
+
+  return {
+    enabled: typeof raw.enabled === 'boolean' ? raw.enabled : DEFAULT_YOUTUBE_SHORTS_SETTINGS.enabled,
+    processingMode:
+      raw.processingMode === 'queue_ready' ? 'queue_ready' : 'manual_approval',
+    channelHandle:
+      typeof raw.channelHandle === 'string' && raw.channelHandle.trim()
+        ? raw.channelHandle.trim().slice(0, SHORTS_LIMITS.channelHandleMaxLength)
+        : DEFAULT_YOUTUBE_SHORTS_SETTINGS.channelHandle,
+    playlistName:
+      typeof raw.playlistName === 'string' && raw.playlistName.trim()
+        ? raw.playlistName.trim().slice(0, SHORTS_LIMITS.playlistNameMaxLength)
+        : DEFAULT_YOUTUBE_SHORTS_SETTINGS.playlistName,
+    playlistId:
+      typeof raw.playlistId === 'string'
+        ? raw.playlistId.trim().slice(0, SHORTS_LIMITS.playlistIdMaxLength)
+        : DEFAULT_YOUTUBE_SHORTS_SETTINGS.playlistId,
+    defaultPrivacyStatus: normalizePrivacyStatus(raw.defaultPrivacyStatus),
+    defaultContainsSyntheticMedia:
+      typeof raw.defaultContainsSyntheticMedia === 'boolean'
+        ? raw.defaultContainsSyntheticMedia
+        : DEFAULT_YOUTUBE_SHORTS_SETTINGS.defaultContainsSyntheticMedia,
+    dailyQuotaLimit,
+    maxDurationSec,
+    defaultHashtags:
+      typeof raw.defaultHashtags === 'string'
+        ? raw.defaultHashtags.slice(0, SHORTS_LIMITS.defaultHashtagsMaxLength)
+        : DEFAULT_YOUTUBE_SHORTS_SETTINGS.defaultHashtags,
+    defaultTags:
+      typeof raw.defaultTags === 'string'
+        ? raw.defaultTags.slice(0, SHORTS_LIMITS.defaultTagsMaxLength)
+        : DEFAULT_YOUTUBE_SHORTS_SETTINGS.defaultTags,
+    descriptionFooter:
+      typeof raw.descriptionFooter === 'string'
+        ? raw.descriptionFooter.slice(0, SHORTS_LIMITS.descriptionFooterMaxLength)
+        : DEFAULT_YOUTUBE_SHORTS_SETTINGS.descriptionFooter,
+    uploadApiUrl:
+      typeof raw.uploadApiUrl === 'string'
+        ? raw.uploadApiUrl.slice(0, SHORTS_LIMITS.uploadApiUrlMaxLength)
+        : DEFAULT_YOUTUBE_SHORTS_SETTINGS.uploadApiUrl,
+    updatedAt: raw.updatedAt,
+    updatedBy: typeof raw.updatedBy === 'string' ? raw.updatedBy : undefined,
+  };
+}
+
+export async function fetchYouTubeShortsSettingsOnce(): Promise<YouTubeShortsSettings> {
+  const ref = doc(db, SETTINGS_COLLECTION, SHORTS_SETTINGS_DOC_ID);
+  try {
+    const snapshot = await getDoc(ref);
+    if (!snapshot.exists()) {
+      return { ...DEFAULT_YOUTUBE_SHORTS_SETTINGS };
+    }
+    return normalizeShortsSettings(snapshot.data() as Record<string, unknown>);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, SHORTS_SETTINGS_PATH);
+  }
+}
+
+export function validateYouTubeShortsSettingsInput(input: YouTubeShortsSettings): string | null {
+  const channelHandle = input.channelHandle.trim();
+  if (!channelHandle || channelHandle.length > SHORTS_LIMITS.channelHandleMaxLength) {
+    return `Handle channel wajib diisi (maksimal ${SHORTS_LIMITS.channelHandleMaxLength} karakter).`;
+  }
+  const playlistName = input.playlistName.trim();
+  if (!playlistName || playlistName.length > SHORTS_LIMITS.playlistNameMaxLength) {
+    return `Nama playlist wajib diisi (maksimal ${SHORTS_LIMITS.playlistNameMaxLength} karakter).`;
+  }
+  if (input.playlistId.trim().length > SHORTS_LIMITS.playlistIdMaxLength) {
+    return `ID playlist maksimal ${SHORTS_LIMITS.playlistIdMaxLength} karakter.`;
+  }
+  if (
+    !Number.isInteger(input.dailyQuotaLimit) ||
+    input.dailyQuotaLimit < SHORTS_LIMITS.dailyQuotaMin ||
+    input.dailyQuotaLimit > SHORTS_LIMITS.dailyQuotaMax
+  ) {
+    return `Batas kuota harian harus bilangan bulat antara ${SHORTS_LIMITS.dailyQuotaMin} sampai ${SHORTS_LIMITS.dailyQuotaMax}.`;
+  }
+  if (
+    !Number.isInteger(input.maxDurationSec) ||
+    input.maxDurationSec < SHORTS_LIMITS.maxDurationMinSec ||
+    input.maxDurationSec > SHORTS_LIMITS.maxDurationMaxSec
+  ) {
+    return `Durasi maksimal Shorts harus antara ${SHORTS_LIMITS.maxDurationMinSec} sampai ${SHORTS_LIMITS.maxDurationMaxSec} detik.`;
+  }
+  if (input.defaultHashtags.trim().length > SHORTS_LIMITS.defaultHashtagsMaxLength) {
+    return `Hashtag default maksimal ${SHORTS_LIMITS.defaultHashtagsMaxLength} karakter.`;
+  }
+  if (input.defaultTags.trim().length > SHORTS_LIMITS.defaultTagsMaxLength) {
+    return `Tags default maksimal ${SHORTS_LIMITS.defaultTagsMaxLength} karakter.`;
+  }
+  if (input.descriptionFooter.trim().length > SHORTS_LIMITS.descriptionFooterMaxLength) {
+    return `Footer deskripsi maksimal ${SHORTS_LIMITS.descriptionFooterMaxLength} karakter.`;
+  }
+  const uploadApiUrl = input.uploadApiUrl.trim();
+  if (uploadApiUrl.length > SHORTS_LIMITS.uploadApiUrlMaxLength) {
+    return `URL backend upload maksimal ${SHORTS_LIMITS.uploadApiUrlMaxLength} karakter.`;
+  }
+  if (!SHORTS_LIMITS.urlPattern.test(uploadApiUrl)) {
+    return 'URL backend upload harus diawali http:// atau https:// atau dikosongkan.';
+  }
+  return null;
+}
+
+export async function saveYouTubeShortsSettings(
+  input: YouTubeShortsSettings,
+  user: User
+): Promise<void> {
+  const validationError = validateYouTubeShortsSettingsInput(input);
+  if (validationError) {
+    throw new Error(validationError);
+  }
+
+  const sanitized: YouTubeShortsSettings = {
+    enabled: Boolean(input.enabled),
+    processingMode: input.processingMode === 'queue_ready' ? 'queue_ready' : 'manual_approval',
+    channelHandle: input.channelHandle.trim().slice(0, SHORTS_LIMITS.channelHandleMaxLength),
+    playlistName: input.playlistName.trim().slice(0, SHORTS_LIMITS.playlistNameMaxLength),
+    playlistId: input.playlistId.trim().slice(0, SHORTS_LIMITS.playlistIdMaxLength),
+    defaultPrivacyStatus: normalizePrivacyStatus(input.defaultPrivacyStatus),
+    defaultContainsSyntheticMedia: Boolean(input.defaultContainsSyntheticMedia),
+    dailyQuotaLimit: Math.trunc(input.dailyQuotaLimit),
+    maxDurationSec: Math.trunc(input.maxDurationSec),
+    defaultHashtags: input.defaultHashtags.trim().slice(0, SHORTS_LIMITS.defaultHashtagsMaxLength),
+    defaultTags: input.defaultTags.trim().slice(0, SHORTS_LIMITS.defaultTagsMaxLength),
+    descriptionFooter: input.descriptionFooter
+      .trim()
+      .slice(0, SHORTS_LIMITS.descriptionFooterMaxLength),
+    uploadApiUrl: input.uploadApiUrl.trim().slice(0, SHORTS_LIMITS.uploadApiUrlMaxLength),
+    updatedAt: serverTimestamp(),
+    updatedBy: user.uid,
+  };
+
+  const ref = doc(db, SETTINGS_COLLECTION, SHORTS_SETTINGS_DOC_ID);
+  try {
+    await setDoc(ref, sanitized);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, SHORTS_SETTINGS_PATH);
+  }
+}
+
+// --- YouTube Upload History (youtubeUploads/{newsId}) ---
+
+const VALID_UPLOAD_STATUSES: ShortsUploadStatus[] = [
+  'Belum Siap',
+  'Draft',
+  'Unlisted',
+  'Private',
+  'Sudah Tayang',
+  'Gagal',
+];
+
+function normalizeUploadStatus(val: unknown): ShortsUploadStatus {
+  if (typeof val === 'string' && (VALID_UPLOAD_STATUSES as string[]).includes(val)) {
+    return val as ShortsUploadStatus;
+  }
+  return 'Belum Siap';
+}
+
+function normalizeUploadRecord(
+  docId: string,
+  raw: Record<string, unknown>
+): YouTubeUploadRecord {
+  return {
+    newsId: typeof raw.newsId === 'string' ? raw.newsId : docId,
+    newsTitle: typeof raw.newsTitle === 'string' ? raw.newsTitle : '',
+    title: typeof raw.title === 'string' ? raw.title : '',
+    narration: typeof raw.narration === 'string' ? raw.narration : '',
+    description: typeof raw.description === 'string' ? raw.description : '',
+    tags: typeof raw.tags === 'string' ? raw.tags : '',
+    hashtags: typeof raw.hashtags === 'string' ? raw.hashtags : '',
+    playlistName: typeof raw.playlistName === 'string' ? raw.playlistName : '',
+    playlistId: typeof raw.playlistId === 'string' ? raw.playlistId : '',
+    sourceUrl: typeof raw.sourceUrl === 'string' ? raw.sourceUrl : '',
+    privacyStatus: normalizePrivacyStatus(raw.privacyStatus),
+    containsSyntheticMedia:
+      typeof raw.containsSyntheticMedia === 'boolean' ? raw.containsSyntheticMedia : true,
+    status: normalizeUploadStatus(raw.status),
+    aspectRatio: '9:16',
+    width: typeof raw.width === 'number' ? raw.width : 0,
+    height: typeof raw.height === 'number' ? raw.height : 0,
+    durationSec: typeof raw.durationSec === 'number' ? raw.durationSec : 0,
+    youtubeVideoId: typeof raw.youtubeVideoId === 'string' ? raw.youtubeVideoId : '',
+    youtubeUrl: typeof raw.youtubeUrl === 'string' ? raw.youtubeUrl : '',
+    errorMessage: typeof raw.errorMessage === 'string' ? raw.errorMessage : '',
+    uploadedDayWib: typeof raw.uploadedDayWib === 'string' ? raw.uploadedDayWib : '',
+    uploadedAt: raw.uploadedAt,
+    updatedAt: raw.updatedAt,
+    uploadedBy: typeof raw.uploadedBy === 'string' ? raw.uploadedBy : undefined,
+  };
+}
+
+export async function fetchYouTubeUploadsMap(): Promise<Record<string, YouTubeUploadRecord>> {
+  try {
+    const q = query(
+      collection(db, YOUTUBE_UPLOADS_COLLECTION),
+      where('aspectRatio', '==', '9:16'),
+      limit(100)
+    );
+    const snapshot = await getDocs(q);
+    const map: Record<string, YouTubeUploadRecord> = {};
+    snapshot.forEach((docSnap) => {
+      map[docSnap.id] = normalizeUploadRecord(
+        docSnap.id,
+        docSnap.data() as Record<string, unknown>
+      );
+    });
+    return map;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, YOUTUBE_UPLOADS_COLLECTION);
+  }
+}
+
+export async function saveYouTubeUploadRecord(
+  record: Omit<YouTubeUploadRecord, 'uploadedAt' | 'updatedAt' | 'uploadedBy'>,
+  user: User
+): Promise<void> {
+  const cleanId = String(record.newsId).trim();
+  const path = `${YOUTUBE_UPLOADS_COLLECTION}/${cleanId}`;
+  const ref = doc(db, YOUTUBE_UPLOADS_COLLECTION, cleanId);
+
+  const sanitizedMutable = {
+    newsTitle: record.newsTitle.trim().slice(0, 300),
+    title: record.title.trim().slice(0, SHORTS_LIMITS.titleMaxLength),
+    narration: record.narration.trim().slice(0, SHORTS_LIMITS.narrationMaxLength),
+    description: record.description.trim().slice(0, SHORTS_LIMITS.descriptionMaxLength),
+    tags: record.tags.trim().slice(0, SHORTS_LIMITS.tagsMaxLength),
+    hashtags: record.hashtags.trim().slice(0, SHORTS_LIMITS.hashtagsMaxLength),
+    playlistName: record.playlistName.trim().slice(0, SHORTS_LIMITS.playlistNameMaxLength),
+    playlistId: record.playlistId.trim().slice(0, SHORTS_LIMITS.playlistIdMaxLength),
+    sourceUrl: SHORTS_LIMITS.urlPattern.test(record.sourceUrl.trim())
+      ? record.sourceUrl.trim().slice(0, 500)
+      : '',
+    privacyStatus: normalizePrivacyStatus(record.privacyStatus),
+    containsSyntheticMedia: Boolean(record.containsSyntheticMedia),
+    status: normalizeUploadStatus(record.status),
+    aspectRatio: '9:16' as const,
+    width: Math.max(0, Math.round(record.width)),
+    height: Math.max(0, Math.round(record.height)),
+    durationSec: Math.max(0, Math.min(180, Number(record.durationSec.toFixed(2)))),
+    youtubeVideoId: record.youtubeVideoId.trim().slice(0, 64),
+    youtubeUrl: SHORTS_LIMITS.urlPattern.test(record.youtubeUrl.trim())
+      ? record.youtubeUrl.trim().slice(0, 500)
+      : '',
+    errorMessage: record.errorMessage.trim().slice(0, 500),
+    uploadedDayWib: record.uploadedDayWib.trim().slice(0, 20),
+    updatedAt: serverTimestamp(),
+    uploadedBy: user.uid,
+  };
+
+  try {
+    const existingSnap = await getDoc(ref);
+    if (!existingSnap.exists()) {
+      await setDoc(ref, {
+        newsId: cleanId,
+        ...sanitizedMutable,
+        uploadedAt: serverTimestamp(),
+      });
+    } else {
+      const existingData = existingSnap.data() as Record<string, unknown>;
+      const lockedVideoId =
+        typeof existingData.youtubeVideoId === 'string' && existingData.youtubeVideoId.trim()
+          ? existingData.youtubeVideoId.trim()
+          : sanitizedMutable.youtubeVideoId;
+      await updateDoc(ref, {
+        ...sanitizedMutable,
+        youtubeVideoId: lockedVideoId,
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+

@@ -15,7 +15,9 @@ import {
   Play,
   Radio,
   Save,
+  Settings,
   ShieldAlert,
+  Smartphone,
   Square,
   Tv,
   Volume2,
@@ -25,6 +27,8 @@ import {
   BOOTSTRAPPED_ADMIN_EMAIL,
   checkIsAdmin,
   fetchBroadcastSettingsOnce,
+  fetchYouTubeShortsSettingsOnce,
+  fetchYouTubeUploadsMap,
   googleProvider,
   saveBroadcastSettings,
   validateBroadcastSettingsInput,
@@ -40,12 +44,27 @@ import {
   resolveActivePresenter,
   SinglePresenterVoice,
 } from '../types/broadcast';
+import {
+  DEFAULT_YOUTUBE_SHORTS_SETTINGS,
+  ShortsUploadStatus,
+  YouTubeShortsSettings,
+  YouTubeUploadRecord,
+} from '../types/shorts';
+import { YoutubeShortsSettingsPanel } from '../components/admin/YoutubeShortsSettingsPanel';
+import {
+  getShortsBadgeStyle,
+  toSafeShortsDocId,
+  YoutubeShortsTab,
+} from '../components/admin/YoutubeShortsTab';
+
+type AdminTab = 'tv' | 'shorts' | 'shorts_settings';
 
 interface AdminPageProps {
   onNavigatePlayer: () => void;
+  onNavigateShorts: () => void;
 }
 
-export function AdminPage({ onNavigatePlayer }: AdminPageProps) {
+export function AdminPage({ onNavigatePlayer, onNavigateShorts }: AdminPageProps) {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [isAdminUser, setIsAdminUser] = useState(false);
@@ -77,6 +96,13 @@ export function AdminPage({ onNavigatePlayer }: AdminPageProps) {
   const [playlist, setPlaylist] = useState<BroadcastPlaylist | null>(null);
   const [copiedEmbed, setCopiedEmbed] = useState(false);
 
+  // Separate YouTube Shorts state (never mixed with TV 16:9 settings)
+  const [activeTab, setActiveTab] = useState<AdminTab>('tv');
+  const [shortsSettings, setShortsSettings] = useState<YouTubeShortsSettings>(
+    DEFAULT_YOUTUBE_SHORTS_SETTINGS
+  );
+  const [uploadsMap, setUploadsMap] = useState<Record<string, YouTubeUploadRecord>>({});
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
@@ -99,10 +125,13 @@ export function AdminPage({ onNavigatePlayer }: AdminPageProps) {
     async function loadAdminData() {
       setLoadingSettings(true);
       try {
-        const [currentSettings, currentPlaylist] = await Promise.all([
-          fetchBroadcastSettingsOnce(),
-          loadStaticPlaylist(),
-        ]);
+        const [currentSettings, currentPlaylist, currentShortsSettings, currentUploads] =
+          await Promise.all([
+            fetchBroadcastSettingsOnce(),
+            loadStaticPlaylist(),
+            fetchYouTubeShortsSettingsOnce(),
+            fetchYouTubeUploadsMap(),
+          ]);
         if (cancelled) return;
         setMode(currentSettings.mode);
         setHlsUrl(currentSettings.hlsUrl);
@@ -111,6 +140,8 @@ export function AdminPage({ onNavigatePlayer }: AdminPageProps) {
         setPresenterName(currentSettings.presenterName);
         setStudioTagline(currentSettings.studioTagline);
         setPlaylist(currentPlaylist);
+        setShortsSettings(currentShortsSettings);
+        setUploadsMap(currentUploads);
       } catch (err) {
         if (!cancelled) {
           setSaveFeedback({
@@ -312,14 +343,23 @@ export function AdminPage({ onNavigatePlayer }: AdminPageProps) {
             </a>
           </nav>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={onNavigateShorts}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded border border-sky-400/40 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Smartphone className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline">Preview /shorts 9:16</span>
+              <span className="sm:hidden">Shorts</span>
+            </button>
             <button
               type="button"
               onClick={onNavigatePlayer}
               className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded bg-[#F59E0B] text-[#0B0F17] hover:bg-amber-400 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <MonitorPlay className="w-4 h-4 shrink-0" />
-              <span>Lihat Layar Siaran</span>
+              <span>Lihat Layar TV 16:9</span>
             </button>
           </div>
         </div>
@@ -434,7 +474,7 @@ export function AdminPage({ onNavigatePlayer }: AdminPageProps) {
             </button>
           </section>
         ) : (
-          <div className="space-y-10">
+          <div className="space-y-8">
             {/* Authenticated Admin Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-6">
               <div>
@@ -455,9 +495,123 @@ export function AdminPage({ onNavigatePlayer }: AdminPageProps) {
               </button>
             </div>
 
-            {/* Settings Form */}
-            <section id="pengaturan" className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-              <div className="lg:col-span-7 space-y-6">
+            {/* Strict Anti-Mixing Mode Tabs */}
+            <div
+              role="tablist"
+              aria-label="Navigasi Mode Siaran Admin"
+              className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-1.5 rounded-lg border border-white/10 bg-[#111827]"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'tv'}
+                onClick={() => setActiveTab('tv')}
+                className={`flex items-center justify-between gap-2 px-4 py-3 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                  activeTab === 'tv'
+                    ? 'bg-[#F59E0B] text-[#0B0F17] shadow-sm'
+                    : 'bg-[#0B0F17] text-slate-300 hover:text-white border border-white/10'
+                }`}
+              >
+                <span className="inline-flex items-center gap-2 truncate">
+                  <Tv className="w-4 h-4 shrink-0" />
+                  <span>📺 Siaran TV 16:9 (Landscape)</span>
+                </span>
+                <span
+                  className={`px-2 py-0.5 text-[10px] font-mono rounded shrink-0 ${
+                    activeTab === 'tv'
+                      ? 'bg-[#0B0F17]/20 text-[#0B0F17]'
+                      : 'bg-amber-500/15 text-amber-300'
+                  }`}
+                >
+                  16:9
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'shorts'}
+                onClick={() => setActiveTab('shorts')}
+                className={`flex items-center justify-between gap-2 px-4 py-3 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                  activeTab === 'shorts'
+                    ? 'bg-sky-500 text-slate-950 shadow-sm'
+                    : 'bg-[#0B0F17] text-slate-300 hover:text-white border border-white/10'
+                }`}
+              >
+                <span className="inline-flex items-center gap-2 truncate">
+                  <Smartphone className="w-4 h-4 shrink-0" />
+                  <span>📱 YouTube Shorts 9:16 (Vertikal)</span>
+                </span>
+                <span
+                  className={`px-2 py-0.5 text-[10px] font-mono rounded shrink-0 ${
+                    activeTab === 'shorts'
+                      ? 'bg-slate-950/20 text-slate-950'
+                      : 'bg-sky-500/15 text-sky-300'
+                  }`}
+                >
+                  9:16
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'shorts_settings'}
+                onClick={() => setActiveTab('shorts_settings')}
+                className={`flex items-center justify-between gap-2 px-4 py-3 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                  activeTab === 'shorts_settings'
+                    ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                    : 'bg-[#0B0F17] text-slate-300 hover:text-white border border-white/10'
+                }`}
+              >
+                <span className="inline-flex items-center gap-2 truncate">
+                  <Settings className="w-4 h-4 shrink-0" />
+                  <span>⚙️ Pengaturan Shorts</span>
+                </span>
+                <span
+                  className={`px-2 py-0.5 text-[10px] font-mono rounded shrink-0 ${
+                    activeTab === 'shorts_settings'
+                      ? 'bg-slate-950/20 text-slate-950'
+                      : shortsSettings.enabled
+                      ? 'bg-emerald-500/15 text-emerald-300'
+                      : 'bg-white/10 text-slate-400'
+                  }`}
+                >
+                  {shortsSettings.enabled ? 'ON' : 'OFF'}
+                </span>
+              </button>
+            </div>
+
+            {activeTab === 'shorts' && (
+              <YoutubeShortsTab
+                user={user}
+                playlist={playlist}
+                shortsSettings={shortsSettings}
+                uploadsMap={uploadsMap}
+                onUploadRecordSaved={(saved) =>
+                  setUploadsMap((prev) => ({
+                    ...prev,
+                    [saved.newsId]: saved,
+                  }))
+                }
+                onOpenSettingsTab={() => setActiveTab('shorts_settings')}
+                onNavigateShorts={onNavigateShorts}
+              />
+            )}
+
+            {activeTab === 'shorts_settings' && (
+              <YoutubeShortsSettingsPanel
+                user={user}
+                settings={shortsSettings}
+                onSettingsUpdated={(next) => setShortsSettings(next)}
+              />
+            )}
+
+            {activeTab === 'tv' && (
+              <div className="space-y-10">
+                {/* Settings Form */}
+                <section id="pengaturan" className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                  <div className="lg:col-span-7 space-y-6">
                 <form
                   onSubmit={handleSave}
                   className="border border-white/10 bg-[#111827] rounded-lg p-6 space-y-6"
@@ -809,6 +963,9 @@ export function AdminPage({ onNavigatePlayer }: AdminPageProps) {
                       presenterVoice,
                       presenterName
                     );
+                    const shortsDocId = toSafeShortsDocId(item.id);
+                    const shortsStatus: ShortsUploadStatus =
+                      uploadsMap[shortsDocId]?.status ?? 'Belum Siap';
                     return (
                       <div
                         key={item.id}
@@ -818,7 +975,7 @@ export function AdminPage({ onNavigatePlayer }: AdminPageProps) {
                           <span className="font-mono text-xs font-semibold text-amber-400 tabular-nums pt-0.5 shrink-0">
                             {String(idx + 1).padStart(2, '0')}
                           </span>
-                          <div className="min-w-0 space-y-1">
+                          <div className="min-w-0 space-y-1.5">
                             <h3 className="text-sm font-semibold text-white leading-snug">
                               {item.title}
                             </h3>
@@ -828,9 +985,23 @@ export function AdminPage({ onNavigatePlayer }: AdminPageProps) {
                               <span className="text-amber-400 font-medium">
                                 {segPresenter.displayName} ({segPresenter.id})
                               </span>
-                              <span aria-hidden="true">·</span>
-                              <span className="font-mono">
-                                {item.audioUrl ? 'MP3 edge-tts siap' : 'Fallback Web Speech id-ID'}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                              <span
+                                className={`px-2 py-0.5 text-[10px] font-semibold rounded border ${
+                                  item.audioUrl
+                                    ? 'border-amber-500/35 bg-amber-500/10 text-amber-300'
+                                    : 'border-white/15 bg-white/5 text-slate-300'
+                                }`}
+                              >
+                                TV 16:9: {item.audioUrl ? 'MP3 edge-tts Siap' : 'Fallback Web Speech'}
+                              </span>
+                              <span
+                                className={`px-2 py-0.5 text-[10px] font-semibold rounded border ${getShortsBadgeStyle(
+                                  shortsStatus
+                                )}`}
+                              >
+                                Shorts 9:16: {shortsStatus}
                               </span>
                             </div>
                           </div>
@@ -851,6 +1022,8 @@ export function AdminPage({ onNavigatePlayer }: AdminPageProps) {
                 </div>
               )}
             </section>
+              </div>
+            )}
           </div>
         )}
       </main>

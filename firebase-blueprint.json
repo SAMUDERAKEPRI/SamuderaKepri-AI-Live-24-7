@@ -23,8 +23,8 @@
         },
         "presenterVoice": {
           "type": "string",
-          "enum": ["id-ID-GadisNeural", "id-ID-ArdiNeural", "ronny_paslan", "duo"],
-          "description": "Selected Indonesian presenter voice mode (Gadis, Ardi, Ronny Paslan, or alternating Duo)."
+          "enum": ["id-ID-GadisNeural", "id-ID-ArdiNeural", "id-ID-RonnyPaslan", "ronny_paslan", "duo"],
+          "description": "Selected Indonesian presenter voice mode (Gadis, Ronny Paslan, or alternating Duo)."
         },
         "presenterName": {
           "type": "string",
@@ -51,6 +51,261 @@
         }
       },
       "required": ["mode", "hlsUrl", "tickerText", "presenterVoice", "presenterName", "studioTagline", "updatedAt", "updatedBy"]
+    },
+    "YouTubeShortsSettings": {
+      "title": "YouTubeShortsSettings",
+      "description": "Non-secret YouTube Shorts channel defaults, quota limits, metadata templates, and backend relayer URL.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Master switch enabling or disabling YouTube Shorts uploads from Admin."
+        },
+        "processingMode": {
+          "type": "string",
+          "enum": ["manual_approval", "queue_ready"],
+          "description": "Approval mode for preparing Shorts items."
+        },
+        "channelHandle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Target YouTube channel handle (default @samuderakepriTV)."
+        },
+        "playlistName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Default playlist display name (default Live AI Berita)."
+        },
+        "playlistId": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional non-secret YouTube playlist ID reference."
+        },
+        "defaultPrivacyStatus": {
+          "type": "string",
+          "enum": ["private", "unlisted", "public"],
+          "description": "Default YouTube privacy status (default unlisted)."
+        },
+        "defaultContainsSyntheticMedia": {
+          "type": "boolean",
+          "description": "Default AI synthetic media disclosure flag."
+        },
+        "dailyQuotaLimit": {
+          "type": "integer",
+          "description": "Daily Shorts upload limit (1 to 6) respecting YouTube Data API v3 free quota."
+        },
+        "maxDurationSec": {
+          "type": "integer",
+          "description": "Maximum allowed Shorts video duration in seconds (15 to 180)."
+        },
+        "defaultHashtags": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Default Shorts hashtags template."
+        },
+        "defaultTags": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Comma-separated default news tags."
+        },
+        "descriptionFooter": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Official PT Media Samudera Kepri credit and portal links footer."
+        },
+        "uploadApiUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^(|https://.+|http://.+)$",
+          "description": "External backend relayer POST endpoint for YouTube uploads."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last Shorts settings update."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who last updated Shorts settings."
+        }
+      },
+      "required": [
+        "enabled",
+        "processingMode",
+        "channelHandle",
+        "playlistName",
+        "playlistId",
+        "defaultPrivacyStatus",
+        "defaultContainsSyntheticMedia",
+        "dailyQuotaLimit",
+        "maxDurationSec",
+        "defaultHashtags",
+        "defaultTags",
+        "descriptionFooter",
+        "uploadApiUrl",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "YouTubeUploadRecord": {
+      "title": "YouTubeUploadRecord",
+      "description": "Upload history and Shorts metadata status per news item (keyed by newsId).",
+      "type": "object",
+      "properties": {
+        "newsId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "WordPress news post ID matching the document ID."
+        },
+        "newsTitle": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Original news article title."
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Editable YouTube Shorts title (max 100 chars)."
+        },
+        "narration": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Generated 35-55 second narration script for the Short."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 5000,
+          "description": "YouTube Shorts video description including source link and official footer."
+        },
+        "tags": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Comma-separated YouTube tags (max 500 chars)."
+        },
+        "hashtags": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Shorts hashtags string."
+        },
+        "playlistName": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Target playlist name."
+        },
+        "playlistId": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Target YouTube playlist ID."
+        },
+        "sourceUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^(|https://.+|http://.+)$",
+          "description": "Official samuderakepri.co.id article URL."
+        },
+        "privacyStatus": {
+          "type": "string",
+          "enum": ["private", "unlisted", "public"],
+          "description": "Selected YouTube privacy visibility."
+        },
+        "containsSyntheticMedia": {
+          "type": "boolean",
+          "description": "Synthetic/altered media disclosure flag."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Belum Siap", "Draft", "Unlisted", "Private", "Sudah Tayang", "Gagal"],
+          "description": "Current Shorts workflow/publish status."
+        },
+        "aspectRatio": {
+          "type": "string",
+          "enum": ["9:16"],
+          "description": "Enforced vertical Shorts aspect ratio identifier."
+        },
+        "width": {
+          "type": "integer",
+          "description": "Detected video pixel width (0 if Draft without video)."
+        },
+        "height": {
+          "type": "integer",
+          "description": "Detected video pixel height (must be > width when video attached)."
+        },
+        "durationSec": {
+          "type": "number",
+          "description": "Detected video duration in seconds."
+        },
+        "youtubeVideoId": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Returned YouTube video ID once uploaded."
+        },
+        "youtubeUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^(|https://.+|http://.+)$",
+          "description": "Returned YouTube Shorts URL once uploaded."
+        },
+        "errorMessage": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Latest upload error detail when status is Gagal."
+        },
+        "uploadedDayWib": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "WIB calendar date (YYYY-MM-DD) for daily quota tracking."
+        },
+        "uploadedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when record was created or published."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest modification."
+        },
+        "uploadedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who prepared or uploaded the Short."
+        }
+      },
+      "required": [
+        "newsId",
+        "newsTitle",
+        "title",
+        "narration",
+        "description",
+        "tags",
+        "hashtags",
+        "playlistName",
+        "playlistId",
+        "sourceUrl",
+        "privacyStatus",
+        "containsSyntheticMedia",
+        "status",
+        "aspectRatio",
+        "width",
+        "height",
+        "durationSec",
+        "youtubeVideoId",
+        "youtubeUrl",
+        "errorMessage",
+        "uploadedDayWib",
+        "uploadedAt",
+        "updatedAt",
+        "uploadedBy"
+      ]
     },
     "AdminUser": {
       "title": "AdminUser",
@@ -87,7 +342,11 @@
   "firestore": {
     "/settings/{settingId}": {
       "schema": { "$ref": "#/entities/BroadcastSettings" },
-      "description": "Publicly readable broadcast configuration document (settings/ailive) managed by administrators."
+      "description": "Settings documents: public settings/ailive for TV 16:9 broadcast, and admin-only settings/youtube_shorts for YouTube Shorts defaults."
+    },
+    "/youtubeUploads/{newsId}": {
+      "schema": { "$ref": "#/entities/YouTubeUploadRecord" },
+      "description": "Admin-managed YouTube Shorts upload records and draft metadata keyed by WordPress newsId."
     },
     "/admins/{adminId}": {
       "schema": { "$ref": "#/entities/AdminUser" },
