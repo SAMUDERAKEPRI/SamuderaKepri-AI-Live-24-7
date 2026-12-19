@@ -2,6 +2,7 @@ export type ShortsProcessingMode = 'manual_approval' | 'queue_ready';
 
 export type YouTubePrivacyStatus = 'private' | 'unlisted' | 'public';
 export type AutoPrivacyStatus = 'public' | 'unlisted';
+export type AutoFilterMode = 'today_wib' | 'after_date' | 'newest_only';
 
 export type ShortsUploadStatus =
   | 'Belum Siap'
@@ -28,6 +29,9 @@ export interface YouTubeShortsSettings {
   autoPublishEnabled: boolean;
   autoPrivacyStatus: AutoPrivacyStatus;
   maxAutoPerDay: number;
+  autoOnlyLatestDate: boolean;
+  autoFilterMode: AutoFilterMode;
+  autoMinPublishedDate: string;
   updatedAt?: unknown;
   updatedBy?: string;
 }
@@ -45,6 +49,8 @@ export const SHORTS_LIMITS = {
   descriptionFooterMaxLength: 1000,
   uploadApiUrlMaxLength: 500,
   urlPattern: /^(|https:\/\/.+|http:\/\/.+)$/,
+  dateMaxLength: 10,
+  datePattern: /^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$/,
   titleMaxLength: 100,
   narrationMaxLength: 2000,
   descriptionMaxLength: 5000,
@@ -71,6 +77,9 @@ export const DEFAULT_YOUTUBE_SHORTS_SETTINGS: YouTubeShortsSettings = {
   autoPublishEnabled: false,
   autoPrivacyStatus: 'unlisted',
   maxAutoPerDay: 5,
+  autoOnlyLatestDate: true,
+  autoFilterMode: 'today_wib',
+  autoMinPublishedDate: '',
 };
 
 export interface YouTubeDailyQuotaRecord {

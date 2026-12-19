@@ -21,6 +21,210 @@ export function getTodayWibDateKey(date: Date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
+export function parsePublishedTimestamp(raw: string | undefined): number {
+  if (!raw || !raw.trim()) return 0;
+  const trimmed = raw.trim();
+  // WordPress date_gmt returns ISO strings without timezone suffix (e.g. "2026-12-18T05:57:52")
+  const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed);
+  const normalized = hasTimezone
+    ? trimmed
+    : trimmed.includes('T')
+    ? `${trimmed}Z`
+    : trimmed.includes(' ')
+    ? `${trimmed.replace(' ', 'T')}Z`
+    : trimmed;
+  const parsed = Date.parse(normalized);
+  if (Number.isFinite(parsed)) return parsed;
+  const fallback = Date.parse(trimmed);
+  return Number.isFinite(fallback) ? fallback : 0;
+}
+
+export function getWibDateKeyFromPublishedAt(raw: string | undefined): string {
+  const ts = parsePublishedTimestamp(raw);
+  if (!ts) return '';
+  return getTodayWibDateKey(new Date(ts));
+}
+
+export function formatShortWibDateLabel(dateKey: string): string {
+  if (!dateKey || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return '-';
+  const parsed = new Date(`${dateKey}T12:00:00+07:00`);
+  if (Number.isNaN(parsed.getTime())) return dateKey;
+  return new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(parsed);
+}
+
+export type AutoItemSkipReason =
+  | 'eligible'
+  | 'already_uploaded'
+  | 'duplicate_source_url'
+  | 'no_audio'
+  | 'older_than_cutoff'
+  | 'not_today_wib'
+  | 'not_newest_item';
+
+export interface AutoPublishEligibilityItem {
+  item: PlaylistItem;
+  originalIndex: number;
+  docId: string;
+  publishedDayWib: string;
+  publishedTs: number;
+  reason: AutoItemSkipReason;
+}
+
+export interface AutoPublishEligibilitySummary {
+  todayWib: string;
+  effectiveCutoffDate: string;
+  latestDateInFeed: string;
+  newestDocId: string | null;
+  activeRuleLabel: string;
+  eligibleItems: AutoPublishEligibilityItem[];
+  skippedOldItems: AutoPublishEligibilityItem[];
+  skippedUploadedItems: AutoPublishEligibilityItem[];
+  skippedNoAudioItems: AutoPublishEligibilityItem[];
+  byDocId: Record<string, AutoPublishEligibilityItem>;
+}
+
+function toCleanDocIdForMatch(rawId: string | number): string {
+  const cleaned = String(rawId ?? '')
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]/g, '_')
+    .slice(0, 128);
+  return cleaned || 'news_item';
+}
+
+function normalizeArticleLink(raw: string | undefined): string {
+  if (!raw) return '';
+  return raw.trim().replace(/\/+$/, '').toLowerCase();
+}
+
+export function evaluateAutoPublishEligibility(
+  items: PlaylistItem[],
+  uploadsMap: Record<string, { youtubeVideoId?: string; sourceUrl?: string }>,
+  settings: Pick<
+    YouTubeShortsSettings,
+    'autoOnlyLatestDate' | 'autoFilterMode' | 'autoMinPublishedDate'
+  >,
+  todayWib: string = getTodayWibDateKey()
+): AutoPublishEligibilitySummary {
+  const uploadedUrls = new Set<string>();
+  Object.values(uploadsMap).forEach((rec) => {
+    if (rec?.youtubeVideoId && rec.sourceUrl) {
+      const normalized = normalizeArticleLink(rec.sourceUrl);
+      if (normalized) uploadedUrls.add(normalized);
+    }
+  });
+
+  const enriched = items.map((item, originalIndex) => {
+    const docId = toCleanDocIdForMatch(item.id);
+    const publishedTs = parsePublishedTimestamp(item.publishedAt);
+    const publishedDayWib = getWibDateKeyFromPublishedAt(item.publishedAt);
+    return {
+      item,
+      originalIndex,
+      docId,
+      publishedTs,
+      publishedDayWib,
+    };
+  });
+
+  // Sort copy newest-first to identify the latest article and latest date in feed
+  const sortedNewestFirst = [...enriched].sort((a, b) => {
+    if (b.publishedTs !== a.publishedTs) return b.publishedTs - a.publishedTs;
+    return Number(b.item.id || 0) - Number(a.item.id || 0);
+  });
+
+  const newestEntry = sortedNewestFirst[0] ?? null;
+  const newestDocId = newestEntry?.docId ?? null;
+  const latestDateInFeed = newestEntry?.publishedDayWib || '';
+
+  const effectiveCutoffDate =
+    settings.autoFilterMode === 'after_date' &&
+    SHORTS_LIMITS.datePattern.test(settings.autoMinPublishedDate.trim()) &&
+    settings.autoMinPublishedDate.trim().length === 10
+      ? settings.autoMinPublishedDate.trim()
+      : todayWib;
+
+  let activeRuleLabel = 'Semua berita yang belum tayang';
+  if (settings.autoOnlyLatestDate) {
+    if (settings.autoFilterMode === 'today_wib') {
+      activeRuleLabel = `Hanya berita hari ini (${formatShortWibDateLabel(todayWib)} WIB)`;
+    } else if (settings.autoFilterMode === 'after_date') {
+      activeRuleLabel = `Mulai tanggal ${formatShortWibDateLabel(effectiveCutoffDate)} WIB`;
+    } else {
+      activeRuleLabel = 'Hanya 1 berita paling baru';
+    }
+  }
+
+  const eligibleItems: AutoPublishEligibilityItem[] = [];
+  const skippedOldItems: AutoPublishEligibilityItem[] = [];
+  const skippedUploadedItems: AutoPublishEligibilityItem[] = [];
+  const skippedNoAudioItems: AutoPublishEligibilityItem[] = [];
+  const byDocId: Record<string, AutoPublishEligibilityItem> = {};
+
+  for (const entry of sortedNewestFirst) {
+    const rec = uploadsMap[entry.docId];
+    const linkNorm = normalizeArticleLink(entry.item.link);
+    let reason: AutoItemSkipReason = 'eligible';
+
+    if (rec?.youtubeVideoId) {
+      reason = 'already_uploaded';
+    } else if (linkNorm && uploadedUrls.has(linkNorm)) {
+      reason = 'duplicate_source_url';
+    } else if (settings.autoOnlyLatestDate) {
+      if (settings.autoFilterMode === 'today_wib') {
+        if (!entry.publishedDayWib || entry.publishedDayWib !== todayWib) {
+          reason = 'not_today_wib';
+        }
+      } else if (settings.autoFilterMode === 'after_date') {
+        if (!entry.publishedDayWib || entry.publishedDayWib < effectiveCutoffDate) {
+          reason = 'older_than_cutoff';
+        }
+      } else if (settings.autoFilterMode === 'newest_only') {
+        if (entry.docId !== newestDocId) {
+          reason = 'not_newest_item';
+        }
+      }
+    }
+
+    if (reason === 'eligible' && !entry.item.audioUrl?.trim()) {
+      reason = 'no_audio';
+    }
+
+    const evaluated: AutoPublishEligibilityItem = {
+      ...entry,
+      reason,
+    };
+    byDocId[entry.docId] = evaluated;
+
+    if (reason === 'eligible') {
+      eligibleItems.push(evaluated);
+    } else if (reason === 'already_uploaded' || reason === 'duplicate_source_url') {
+      skippedUploadedItems.push(evaluated);
+    } else if (reason === 'no_audio') {
+      skippedNoAudioItems.push(evaluated);
+    } else {
+      skippedOldItems.push(evaluated);
+    }
+  }
+
+  return {
+    todayWib,
+    effectiveCutoffDate,
+    latestDateInFeed,
+    newestDocId,
+    activeRuleLabel,
+    eligibleItems,
+    skippedOldItems,
+    skippedUploadedItems,
+    skippedNoAudioItems,
+    byDocId,
+  };
+}
+
 function cleanDateline(text: string): string {
   return text
     .replace(/^[A-ZÀ-ÿ0-9.\-\s]{2,40},\s*(?:WWW\.)?SAMUDERAKEPRI\.CO\.ID\s*[—–\-:]+\s*/i, '')

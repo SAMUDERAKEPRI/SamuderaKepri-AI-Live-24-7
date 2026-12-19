@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   fetchYouTubeDailyQuotaOnce,
@@ -8,6 +8,8 @@ import {
 } from '../lib/firebase';
 import { renderShortsVideo, ShortsRenderProgress } from '../lib/shortsCompositor';
 import {
+  AutoPublishEligibilitySummary,
+  evaluateAutoPublishEligibility,
   generateShortsMetadata,
   getTodayWibDateKey,
   uploadVideoToShortsBackend,
@@ -66,6 +68,7 @@ export interface AutoPublishPipelineState {
   renderProgress: ShortsRenderProgress | null;
   lastSyncAt: string;
   logs: AutoPublishLogEntry[];
+  eligibilitySummary: AutoPublishEligibilitySummary;
   syncAndRunNow: () => Promise<void>;
   retryFailedAndRun: () => Promise<void>;
 }
@@ -124,6 +127,18 @@ export function useAutoPublishShorts({
   const isQueueLockedRef = useRef(false);
   const sessionFailedIdsRef = useRef<Set<string>>(new Set());
   const abortControllerRef = useRef<AbortController | null>(null);
+  const lastIdleLogKeyRef = useRef<string>('');
+
+  const eligibilitySummary = useMemo(
+    () =>
+      evaluateAutoPublishEligibility(
+        playlist?.items ?? [],
+        uploadsMap,
+        shortsSettings,
+        getTodayWibDateKey()
+      ),
+    [playlist?.items, uploadsMap, shortsSettings]
+  );
 
   const appendLog = useCallback(
     (entry: Omit<AutoPublishLogEntry, 'id' | 'timestampLabel'>) => {
@@ -182,27 +197,43 @@ export function useAutoPublishShorts({
       return;
     }
 
-    // Find un-uploaded items ready with edge-tts audio
-    const pendingCandidates = currentItems.filter((item) => {
-      const docId = toSafeDocId(item.id);
-      const rec = uploadsRef.current[docId];
-      const alreadyUploaded = Boolean(rec?.youtubeVideoId);
-      const failedInSession = sessionFailedIdsRef.current.has(docId);
-      return !alreadyUploaded && !failedInSession && Boolean(item.audioUrl?.trim());
-    });
+    // Evaluate strict latest-date freshness & anti-duplicate rules BEFORE any rendering begins
+    const evaluated = evaluateAutoPublishEligibility(
+      currentItems,
+      uploadsRef.current,
+      currentSettings,
+      todayWib
+    );
+    const pendingCandidates = evaluated.eligibleItems.filter(
+      (entry) => !sessionFailedIdsRef.current.has(entry.docId)
+    );
 
     if (pendingCandidates.length === 0) {
-      setStatusLabel('Menunggu berita baru — seluruh berita siap sudah terunggah.');
+      const noFreshMsg = currentSettings.autoOnlyLatestDate
+        ? `Tidak ada berita terbaru (${evaluated.activeRuleLabel}) — proses video dilewati agar tidak duplikat.`
+        : 'Menunggu berita baru — seluruh berita siap sudah terunggah.';
+      setStatusLabel(noFreshMsg);
+
+      const idleKey = `${todayWib}|${currentSettings.autoOnlyLatestDate}|${currentSettings.autoFilterMode}|${currentSettings.autoMinPublishedDate}|${evaluated.latestDateInFeed}|${evaluated.skippedOldItems.length}|${evaluated.skippedUploadedItems.length}`;
+      if (lastIdleLogKeyRef.current !== idleKey) {
+        lastIdleLogKeyRef.current = idleKey;
+        appendLog({
+          level: 'info',
+          message: `${noFreshMsg} (Dilewati lama: ${evaluated.skippedOldItems.length}, sudah tayang: ${evaluated.skippedUploadedItems.length}).`,
+        });
+      }
       return;
     }
 
+    lastIdleLogKeyRef.current = '';
     isQueueLockedRef.current = true;
     setIsProcessing(true);
 
     try {
-      for (let i = 0; i < currentItems.length; i += 1) {
-        const item = currentItems[i];
-        const docId = toSafeDocId(item.id);
+      for (const candidate of pendingCandidates) {
+        const item = candidate.item;
+        const i = candidate.originalIndex;
+        const docId = candidate.docId;
 
         // Re-check Auto-Pilot switch before each item
         const latestSettings = settingsRef.current;
@@ -226,6 +257,11 @@ export function useAutoPublishShorts({
         const freshExisting = await fetchYouTubeUploadById(docId);
         if (freshExisting?.youtubeVideoId) {
           onUploadRecordSaved(freshExisting);
+          appendLog({
+            level: 'info',
+            newsId: docId,
+            message: `Melewati ID ${docId} — sudah pernah terunggah ke YouTube (${freshExisting.youtubeVideoId}).`,
+          });
           continue;
         }
 
@@ -258,7 +294,7 @@ export function useAutoPublishShorts({
         appendLog({
           level: 'processing',
           newsId: docId,
-          message: `${stepRenderMsg} — "${item.title.slice(0, 64)}..."`,
+          message: `${stepRenderMsg} (${candidate.publishedDayWib || 'WIB'}) — "${item.title.slice(0, 60)}..."`,
         });
 
         try {
@@ -472,6 +508,9 @@ export function useAutoPublishShorts({
     shortsSettings.autoPublishEnabled,
     shortsSettings.autoPrivacyStatus,
     shortsSettings.maxAutoPerDay,
+    shortsSettings.autoOnlyLatestDate,
+    shortsSettings.autoFilterMode,
+    shortsSettings.autoMinPublishedDate,
     playlist,
     dailyQuota.count,
     processSequentialQueue,
@@ -529,6 +568,7 @@ export function useAutoPublishShorts({
     renderProgress,
     lastSyncAt,
     logs,
+    eligibilitySummary,
     syncAndRunNow,
     retryFailedAndRun,
   };

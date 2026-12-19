@@ -134,6 +134,21 @@
           "type": "integer",
           "description": "Maximum automated Shorts uploads permitted per WIB day (1 to 6)."
         },
+        "autoOnlyLatestDate": {
+          "type": "boolean",
+          "description": "When true, Auto-Pilot only processes fresh news matching the configured latest date rule and skips older articles."
+        },
+        "autoFilterMode": {
+          "type": "string",
+          "enum": ["today_wib", "after_date", "newest_only"],
+          "description": "Date freshness rule used by Auto-Pilot to avoid duplicate uploads of older news."
+        },
+        "autoMinPublishedDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$",
+          "description": "Minimum WIB publication date (YYYY-MM-DD) when autoFilterMode is after_date."
+        },
         "updatedAt": {
           "type": "string",
           "format": "date-time",
@@ -164,6 +179,9 @@
         "autoPublishEnabled",
         "autoPrivacyStatus",
         "maxAutoPerDay",
+        "autoOnlyLatestDate",
+        "autoFilterMode",
+        "autoMinPublishedDate",
         "updatedAt",
         "updatedBy"
       ]

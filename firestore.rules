@@ -107,6 +107,9 @@ service cloud.firestore {
           'autoPublishEnabled',
           'autoPrivacyStatus',
           'maxAutoPerDay',
+          'autoOnlyLatestDate',
+          'autoFilterMode',
+          'autoMinPublishedDate',
           'updatedAt',
           'updatedBy'
         ])
@@ -127,6 +130,9 @@ service cloud.firestore {
           'autoPublishEnabled',
           'autoPrivacyStatus',
           'maxAutoPerDay',
+          'autoOnlyLatestDate',
+          'autoFilterMode',
+          'autoMinPublishedDate',
           'updatedAt',
           'updatedBy'
         ])
@@ -165,6 +171,12 @@ service cloud.firestore {
         && data.maxAutoPerDay is int
         && data.maxAutoPerDay >= 1
         && data.maxAutoPerDay <= 6
+        && data.autoOnlyLatestDate is bool
+        && data.autoFilterMode is string
+        && data.autoFilterMode in ['today_wib', 'after_date', 'newest_only']
+        && data.autoMinPublishedDate is string
+        && data.autoMinPublishedDate.size() <= 10
+        && data.autoMinPublishedDate.matches('^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$')
         && data.updatedAt == request.time
         && data.updatedBy is string
         && data.updatedBy.size() >= 1
@@ -401,6 +413,9 @@ service cloud.firestore {
               'autoPublishEnabled',
               'autoPrivacyStatus',
               'maxAutoPerDay',
+              'autoOnlyLatestDate',
+              'autoFilterMode',
+              'autoMinPublishedDate',
               'updatedAt',
               'updatedBy'
             ])

@@ -25,6 +25,7 @@ import {
   PresenterVoice,
 } from '../types/broadcast';
 import {
+  AutoFilterMode,
   AutoPrivacyStatus,
   DEFAULT_YOUTUBE_SHORTS_SETTINGS,
   SHORTS_LIMITS,
@@ -291,6 +292,23 @@ function normalizeAutoPrivacyStatus(val: unknown): AutoPrivacyStatus {
   return DEFAULT_YOUTUBE_SHORTS_SETTINGS.autoPrivacyStatus;
 }
 
+function normalizeAutoFilterMode(val: unknown): AutoFilterMode {
+  if (val === 'today_wib' || val === 'after_date' || val === 'newest_only') {
+    return val;
+  }
+  return DEFAULT_YOUTUBE_SHORTS_SETTINGS.autoFilterMode;
+}
+
+function normalizeAutoMinDate(val: unknown): string {
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (SHORTS_LIMITS.datePattern.test(trimmed)) {
+      return trimmed;
+    }
+  }
+  return DEFAULT_YOUTUBE_SHORTS_SETTINGS.autoMinPublishedDate;
+}
+
 function normalizeShortsSettings(raw: Record<string, unknown> | undefined): YouTubeShortsSettings {
   if (!raw) return { ...DEFAULT_YOUTUBE_SHORTS_SETTINGS };
 
@@ -357,6 +375,12 @@ function normalizeShortsSettings(raw: Record<string, unknown> | undefined): YouT
         : DEFAULT_YOUTUBE_SHORTS_SETTINGS.autoPublishEnabled,
     autoPrivacyStatus: normalizeAutoPrivacyStatus(raw.autoPrivacyStatus),
     maxAutoPerDay,
+    autoOnlyLatestDate:
+      typeof raw.autoOnlyLatestDate === 'boolean'
+        ? raw.autoOnlyLatestDate
+        : DEFAULT_YOUTUBE_SHORTS_SETTINGS.autoOnlyLatestDate,
+    autoFilterMode: normalizeAutoFilterMode(raw.autoFilterMode),
+    autoMinPublishedDate: normalizeAutoMinDate(raw.autoMinPublishedDate),
     updatedAt: raw.updatedAt,
     updatedBy: typeof raw.updatedBy === 'string' ? raw.updatedBy : undefined,
   };
@@ -427,6 +451,10 @@ export function validateYouTubeShortsSettingsInput(input: YouTubeShortsSettings)
   ) {
     return `Batas Auto-Publish per hari harus bilangan bulat antara ${SHORTS_LIMITS.dailyQuotaMin} sampai ${SHORTS_LIMITS.dailyQuotaMax}.`;
   }
+  const minDate = (input.autoMinPublishedDate || '').trim();
+  if (!SHORTS_LIMITS.datePattern.test(minDate)) {
+    return 'Format tanggal mulai filter Auto-Publish harus YYYY-MM-DD (misal 2026-12-18).';
+  }
   if (
     !Number.isInteger(input.maxDurationSec) ||
     input.maxDurationSec < SHORTS_LIMITS.maxDurationMinSec ||
@@ -481,6 +509,9 @@ export async function saveYouTubeShortsSettings(
     autoPublishEnabled: Boolean(input.autoPublishEnabled),
     autoPrivacyStatus: normalizeAutoPrivacyStatus(input.autoPrivacyStatus),
     maxAutoPerDay: Math.trunc(input.maxAutoPerDay),
+    autoOnlyLatestDate: Boolean(input.autoOnlyLatestDate),
+    autoFilterMode: normalizeAutoFilterMode(input.autoFilterMode),
+    autoMinPublishedDate: normalizeAutoMinDate(input.autoMinPublishedDate),
     updatedAt: serverTimestamp(),
     updatedBy: user.uid,
   };

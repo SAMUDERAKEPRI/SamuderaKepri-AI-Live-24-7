@@ -209,7 +209,12 @@ export function AdminPage({ onNavigatePlayer, onNavigateShorts }: AdminPageProps
     patch: Partial<
       Pick<
         YouTubeShortsSettings,
-        'autoPublishEnabled' | 'autoPrivacyStatus' | 'maxAutoPerDay'
+        | 'autoPublishEnabled'
+        | 'autoPrivacyStatus'
+        | 'maxAutoPerDay'
+        | 'autoOnlyLatestDate'
+        | 'autoFilterMode'
+        | 'autoMinPublishedDate'
       >
     >
   ) => {

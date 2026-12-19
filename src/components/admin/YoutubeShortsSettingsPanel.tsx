@@ -13,8 +13,13 @@ import {
   saveYouTubeShortsSettings,
   validateYouTubeShortsSettingsInput,
 } from '../../lib/firebase';
-import { BackendCheckResult, checkShortsBackendHealth } from '../../lib/shortsMetadata';
 import {
+  BackendCheckResult,
+  checkShortsBackendHealth,
+  getTodayWibDateKey,
+} from '../../lib/shortsMetadata';
+import {
+  AutoFilterMode,
   AutoPrivacyStatus,
   SHORTS_LIMITS,
   ShortsProcessingMode,
@@ -103,6 +108,7 @@ export function YoutubeShortsSettingsPanel({
       playlistId: form.playlistId.trim(),
       dailyQuotaLimit: Math.trunc(Number(form.dailyQuotaLimit) || 5),
       maxAutoPerDay: Math.trunc(Number(form.maxAutoPerDay) || 5),
+      autoMinPublishedDate: (form.autoMinPublishedDate || '').trim(),
       maxDurationSec: Math.trunc(Number(form.maxDurationSec) || 60),
       defaultHashtags: form.defaultHashtags.trim(),
       defaultTags: form.defaultTags.trim(),
@@ -278,6 +284,97 @@ export function YoutubeShortsSettingsPanel({
               }
               className="w-full px-2.5 py-1.5 font-mono text-xs bg-[#111827] border border-white/15 rounded text-white tabular-nums focus:outline-none focus:border-sky-400"
             />
+          </div>
+
+          <div className="md:col-span-3 pt-3 border-t border-white/10 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+            <label className="flex items-start gap-2.5 text-xs text-slate-200 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.autoOnlyLatestDate}
+                onChange={(e) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    autoOnlyLatestDate: e.target.checked,
+                  }))
+                }
+                className="mt-0.5 h-4 w-4 rounded border-white/20 bg-[#111827] text-emerald-500"
+              />
+              <span className="leading-snug">
+                <strong className="text-white block">Hanya Proses Berita Terbaru</strong>
+                <span className="text-[11px] text-slate-400">
+                  Jika tidak ada berita terbaru sesuai aturan, video tidak dibuat agar bebas duplikat.
+                </span>
+              </span>
+            </label>
+
+            <div className="space-y-1">
+              <label htmlFor="settings-auto-filter-mode" className="block text-[11px] font-medium text-slate-300">
+                Aturan Tanggal Terbaru
+              </label>
+              <select
+                id="settings-auto-filter-mode"
+                disabled={!form.autoOnlyLatestDate}
+                value={form.autoFilterMode}
+                onChange={(e) => {
+                  const nextMode = e.target.value as AutoFilterMode;
+                  setForm((prev) => ({
+                    ...prev,
+                    autoFilterMode: nextMode,
+                    autoMinPublishedDate:
+                      nextMode === 'after_date' && !prev.autoMinPublishedDate
+                        ? getTodayWibDateKey()
+                        : prev.autoMinPublishedDate,
+                  }));
+                }}
+                className="w-full px-2.5 py-1.5 text-xs bg-[#111827] border border-white/15 rounded text-white disabled:opacity-50 focus:outline-none focus:border-sky-400"
+              >
+                <option value="today_wib">Hanya Berita Hari Ini (WIB)</option>
+                <option value="after_date">Sejak Tanggal Mulai (Cutoff WIB)</option>
+                <option value="newest_only">Hanya 1 Berita Paling Baru</option>
+              </select>
+            </div>
+
+            {form.autoOnlyLatestDate && form.autoFilterMode === 'after_date' ? (
+              <div className="space-y-1">
+                <label htmlFor="settings-auto-min-date" className="block text-[11px] font-medium text-slate-300">
+                  Tanggal Mulai Proses (WIB)
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    id="settings-auto-min-date"
+                    type="date"
+                    value={form.autoMinPublishedDate}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        autoMinPublishedDate: e.target.value,
+                      }))
+                    }
+                    className="flex-1 px-2.5 py-1.5 font-mono text-xs bg-[#111827] border border-white/15 rounded text-white focus:outline-none focus:border-sky-400"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setForm((prev) => ({
+                        ...prev,
+                        autoMinPublishedDate: getTodayWibDateKey(),
+                      }))
+                    }
+                    className="px-2.5 py-1.5 text-[11px] font-semibold rounded border border-sky-400/40 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25 cursor-pointer whitespace-nowrap"
+                  >
+                    Hari Ini
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="text-[11px] text-slate-400 bg-[#111827] border border-white/10 rounded px-3 py-2">
+                {form.autoOnlyLatestDate
+                  ? form.autoFilterMode === 'today_wib'
+                    ? `Aktif: Hanya tanggal ${getTodayWibDateKey()} WIB`
+                    : 'Aktif: Hanya 1 artikel terbaru di playlist'
+                  : 'Filter tanggal dinonaktifkan (semua berita belum tayang diproses)'}
+              </div>
+            )}
           </div>
         </div>
 

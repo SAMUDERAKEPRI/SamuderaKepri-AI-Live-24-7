@@ -36,6 +36,7 @@ import {
   ShortsRenderProgress,
 } from '../../lib/shortsCompositor';
 import {
+  formatShortWibDateLabel,
   generateShortsMetadata,
   getTodayWibDateKey,
   inspectShortsVideoFile,
@@ -49,6 +50,7 @@ import {
   STUDIO_FALLBACK_BACKDROPS,
 } from '../../types/broadcast';
 import {
+  AutoFilterMode,
   AutoPrivacyStatus,
   SHORTS_LIMITS,
   ShortsEditableMetadata,
@@ -73,7 +75,12 @@ interface YoutubeShortsTabProps {
     patch: Partial<
       Pick<
         YouTubeShortsSettings,
-        'autoPublishEnabled' | 'autoPrivacyStatus' | 'maxAutoPerDay'
+        | 'autoPublishEnabled'
+        | 'autoPrivacyStatus'
+        | 'maxAutoPerDay'
+        | 'autoOnlyLatestDate'
+        | 'autoFilterMode'
+        | 'autoMinPublishedDate'
       >
     >
   ) => Promise<void>;
@@ -856,6 +863,127 @@ export function YoutubeShortsTab({
             </div>
           </div>
 
+          {/* Filter Berita Terbaru (Anti-Duplikat Postingan Lama) */}
+          <div className="pt-3 border-t border-white/10 space-y-3">
+            <label className="flex items-start gap-2.5 text-xs text-slate-200 cursor-pointer">
+              <input
+                type="checkbox"
+                disabled={savingAutoPilot}
+                checked={shortsSettings.autoOnlyLatestDate}
+                onChange={(e) =>
+                  void onUpdateAutoPilot({
+                    autoOnlyLatestDate: e.target.checked,
+                  })
+                }
+                className="mt-0.5 h-4 w-4 rounded border-white/20 bg-[#0B0F17] text-emerald-500"
+              />
+              <span className="leading-snug">
+                <strong className="text-white">Hanya proses berita terbaru (Anti-Duplikat)</strong>
+                <span className="block text-[11px] text-slate-400">
+                  Jika tidak ada berita terbaru sesuai pengaturan tanggal di bawah, tidak ada video yang dibuat atau diposting ke YouTube Shorts.
+                </span>
+              </span>
+            </label>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label
+                  htmlFor="autopilot-filter-mode"
+                  className="block text-[11px] font-medium text-slate-300"
+                >
+                  Aturan Tanggal Terbaru
+                </label>
+                <select
+                  id="autopilot-filter-mode"
+                  disabled={savingAutoPilot || !shortsSettings.autoOnlyLatestDate}
+                  value={shortsSettings.autoFilterMode}
+                  onChange={(e) => {
+                    const nextMode = e.target.value as AutoFilterMode;
+                    void onUpdateAutoPilot({
+                      autoFilterMode: nextMode,
+                      autoMinPublishedDate:
+                        nextMode === 'after_date' && !shortsSettings.autoMinPublishedDate
+                          ? todayWib
+                          : shortsSettings.autoMinPublishedDate,
+                    });
+                  }}
+                  className="w-full px-3 py-2 text-xs bg-[#0B0F17] border border-white/15 rounded text-white disabled:opacity-50 focus:outline-none focus:border-emerald-400"
+                >
+                  <option value="today_wib">Hanya Berita Hari Ini (WIB)</option>
+                  <option value="after_date">Sejak Tanggal Mulai (Cutoff WIB)</option>
+                  <option value="newest_only">Hanya 1 Berita Paling Baru</option>
+                </select>
+              </div>
+
+              {shortsSettings.autoOnlyLatestDate &&
+              shortsSettings.autoFilterMode === 'after_date' ? (
+                <div className="space-y-1">
+                  <label
+                    htmlFor="autopilot-min-date"
+                    className="block text-[11px] font-medium text-slate-300"
+                  >
+                    Tanggal Mulai Proses (WIB)
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      id="autopilot-min-date"
+                      type="date"
+                      disabled={savingAutoPilot}
+                      value={shortsSettings.autoMinPublishedDate || todayWib}
+                      onChange={(e) =>
+                        void onUpdateAutoPilot({
+                          autoMinPublishedDate: e.target.value,
+                        })
+                      }
+                      className="flex-1 min-w-0 px-2.5 py-1.5 font-mono text-xs bg-[#0B0F17] border border-white/15 rounded text-white focus:outline-none focus:border-emerald-400"
+                    />
+                    <button
+                      type="button"
+                      disabled={savingAutoPilot}
+                      onClick={() =>
+                        void onUpdateAutoPilot({
+                          autoMinPublishedDate: todayWib,
+                        })
+                      }
+                      className="px-2.5 py-1.5 text-[11px] font-semibold rounded border border-sky-400/40 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                    >
+                      Hari Ini
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center px-3 py-2 rounded border border-white/10 bg-[#0B0F17] text-[11px] text-slate-300">
+                  <span>
+                    {autoPipeline.eligibilitySummary.activeRuleLabel}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+              <span
+                className={`px-2 py-0.5 rounded border ${
+                  autoPipeline.eligibilitySummary.eligibleItems.length > 0
+                    ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                    : 'border-white/15 bg-white/5 text-slate-300'
+                }`}
+              >
+                Siap Auto: {autoPipeline.eligibilitySummary.eligibleItems.length}
+              </span>
+              <span className="px-2 py-0.5 rounded border border-amber-500/35 bg-amber-500/10 text-amber-300">
+                Dilewati (Lama): {autoPipeline.eligibilitySummary.skippedOldItems.length}
+              </span>
+              <span className="px-2 py-0.5 rounded border border-sky-500/35 bg-sky-500/10 text-sky-300">
+                Sudah Tayang: {autoPipeline.eligibilitySummary.skippedUploadedItems.length}
+              </span>
+              {autoPipeline.eligibilitySummary.latestDateInFeed && (
+                <span className="px-2 py-0.5 rounded border border-white/10 bg-[#0B0F17] text-slate-400">
+                  Terbaru di Feed: {formatShortWibDateLabel(autoPipeline.eligibilitySummary.latestDateInFeed)}
+                </span>
+              )}
+            </div>
+          </div>
+
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 pt-1">
             <span>
               Tersimpan real-time ke <span className="font-mono text-slate-300">settings/youtube_shorts</span>
@@ -1023,6 +1151,7 @@ export function YoutubeShortsTab({
                 const isSelected = safeDocId === docId;
                 const rec = uploadsMap[docId];
                 const shortsStatus: ShortsUploadStatus = rec?.status ?? 'Belum Siap';
+                const eligibility = autoPipeline.eligibilitySummary.byDocId[docId];
 
                 return (
                   <button
@@ -1036,9 +1165,12 @@ export function YoutubeShortsTab({
                     <div className="flex items-start justify-between gap-2">
                       <span className="font-mono text-[11px] font-semibold text-slate-400 tabular-nums">
                         #{String(idx + 1).padStart(2, '0')} · {item.category}
+                        {eligibility?.publishedDayWib
+                          ? ` · ${formatShortWibDateLabel(eligibility.publishedDayWib)}`
+                          : ''}
                       </span>
                       {rec?.youtubeVideoId && (
-                        <span className="font-mono text-[10px] text-emerald-300">
+                        <span className="font-mono text-[10px] text-emerald-300 shrink-0">
                           YT: {rec.youtubeVideoId}
                         </span>
                       )}
@@ -1048,7 +1180,7 @@ export function YoutubeShortsTab({
                       {item.title}
                     </p>
 
-                    {/* Dual Status Badges: TV 16:9 vs Shorts 9:16 */}
+                    {/* Dual Status Badges: TV 16:9 vs Shorts 9:16 + Auto-Pilot Freshness */}
                     <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                       <span
                         className={`px-2 py-0.5 text-[10px] font-semibold rounded border ${
@@ -1066,6 +1198,23 @@ export function YoutubeShortsTab({
                       >
                         Shorts 9:16: {shortsStatus}
                       </span>
+                      {eligibility?.reason === 'eligible' && (
+                        <span className="px-2 py-0.5 text-[10px] font-semibold rounded border border-emerald-500/40 bg-emerald-500/15 text-emerald-300">
+                          Auto: Siap Baru
+                        </span>
+                      )}
+                      {(eligibility?.reason === 'not_today_wib' ||
+                        eligibility?.reason === 'older_than_cutoff' ||
+                        eligibility?.reason === 'not_newest_item') && (
+                        <span className="px-2 py-0.5 text-[10px] font-medium rounded border border-white/10 bg-white/5 text-slate-400">
+                          Auto: Lama • Dilewati
+                        </span>
+                      )}
+                      {eligibility?.reason === 'duplicate_source_url' && (
+                        <span className="px-2 py-0.5 text-[10px] font-medium rounded border border-sky-500/35 bg-sky-500/10 text-sky-300">
+                          Auto: URL Sudah Tayang
+                        </span>
+                      )}
                     </div>
                   </button>
                 );
